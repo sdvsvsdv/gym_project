@@ -1,4 +1,4 @@
-import { Check, CircleCheck, Pause, Play } from 'lucide-react';
+import { Check, ChevronDown, CircleCheck, Pause, Play } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Sheet } from '../../components/Sheet.tsx';
 import type { StretchRoutine } from '../../db/types.ts';
@@ -8,6 +8,7 @@ import { clockText } from '../workout/format.ts';
 import { alertLifter, unlockSound } from '../workout/restTimer.ts';
 import { useWakeLock } from '../workout/useWakeLock.ts';
 import { useWorkouts } from '../workout/workoutStore.ts';
+import { useStretchVisuals } from './stretchVisuals.ts';
 
 const SIDE_LABELS: Record<Side, string> = { right: 'جنب يمين', left: 'جنب شمال' };
 
@@ -25,8 +26,15 @@ const SAFETY: Record<RoutineKind, string> = {
 
 const primary =
   'flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-lg font-bold text-on-accent active:opacity-80';
+/** Keeps the main buttons in reach however long the drawing and the cue are. */
+const actions = 'sticky bottom-0 z-10 -mx-4 space-y-2 bg-surface px-4 py-2';
 const secondary =
   'min-h-12 flex-1 rounded-xl border border-line px-3 font-semibold active:bg-surface-raised disabled:opacity-40';
+/** The same buttons side by side during a step, which leaves more of a small screen to the drawing. */
+const stepPrimary =
+  'flex min-h-13 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-2 font-bold text-on-accent active:opacity-80';
+const stepSecondary =
+  'min-h-13 shrink-0 rounded-xl border border-line px-3 text-sm font-semibold active:bg-surface-raised disabled:opacity-40';
 
 interface RoutinePlayerSheetProps {
   routine: StretchRoutine;
@@ -57,6 +65,9 @@ function Player({ routine, intro, skipLabel, onFinished, close }: PlayerProps) {
   const [index, setIndex] = useState<number>();
   const [done, setDone] = useState<ReadonlySet<number>>(new Set());
   const kind = routineKind(routine);
+  /** The step whose drawing is open on the overview. */
+  const [preview, setPreview] = useState<number>();
+  const visuals = useStretchVisuals();
 
   const move = (to: number) => {
     setIndex(to);
@@ -70,18 +81,20 @@ function Player({ routine, intro, skipLabel, onFinished, close }: PlayerProps) {
         <p className="text-sm text-ink-muted">
           {minutesLabel(estimateMinutes(drills))} تقريباً · {drills.length} خطوات
         </p>
+        {visuals && <p className="text-sm text-ink-muted">اضغط على أي خطوة تشوف رسمتها قبل ما تبدأ.</p>}
         <ol className="space-y-1.5">
-          {drills.map(({ nameAr, durationOrReps }) => (
-            <li key={nameAr} className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0 font-medium wrap-anywhere">
-                <bdi>{nameAr}</bdi>
-              </span>
-              <span className="shrink-0 text-sm text-ink-muted">{durationOrReps}</span>
-            </li>
+          {drills.map((drill, step) => (
+            <DrillRow
+              key={drill.nameAr}
+              routineId={routine.id}
+              drill={drill}
+              open={preview === step}
+              onToggle={() => setPreview(preview === step ? undefined : step)}
+            />
           ))}
         </ol>
         <p className="text-sm leading-relaxed text-ink-muted">{SAFETY[kind]}</p>
-        <div className="space-y-2">
+        <div className={actions}>
           <button
             type="button"
             onClick={() => {
@@ -140,6 +153,7 @@ function Player({ routine, intro, skipLabel, onFinished, close }: PlayerProps) {
       </div>
       <DrillStep
         key={index}
+        routineId={routine.id}
         drill={drill}
         isFirst={index === 0}
         onBack={() => move(index - 1)}
@@ -156,6 +170,49 @@ function Player({ routine, intro, skipLabel, onFinished, close }: PlayerProps) {
   );
 }
 
+interface DrillRowProps {
+  routineId: string;
+  drill: StretchRoutine['drills'][number];
+  open: boolean;
+  onToggle: () => void;
+}
+
+/** One step on the overview. It opens its drawing in place. */
+function DrillRow({ routineId, drill, open, onToggle }: DrillRowProps) {
+  const visuals = useStretchVisuals();
+  const guide = visuals?.guideFor(routineId, drill.nameAr);
+  const name = (
+    <>
+      <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+        <bdi>{drill.nameAr}</bdi>
+      </span>
+      <span className="max-w-28 shrink-0 text-end text-sm text-ink-muted">{drill.durationOrReps}</span>
+    </>
+  );
+  // Without a drawing, such as a step from another version of the app, the row is plain text.
+  if (!visuals || !guide) return <li className="flex min-h-14 items-center gap-3">{name}</li>;
+  return (
+    <li className="overflow-hidden rounded-xl bg-surface-raised">
+      <button
+        type="button"
+        data-drill-row
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex min-h-14 w-full items-center gap-2.5 px-2 py-1 text-start active:opacity-80"
+      >
+        <visuals.StretchFigure visualId={guide.visualId} thumbnail className="h-12 w-16 shrink-0 rounded-lg bg-surface" />
+        {name}
+        <ChevronDown aria-hidden className={`size-5 shrink-0 text-ink-muted ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="p-2 pt-1">
+          <visuals.StepGuide guide={guide} name={drill.nameAr} />
+        </div>
+      )}
+    </li>
+  );
+}
+
 type Clock =
   | { state: 'idle' | 'finished'; phase: number }
   /** A deadline stays right when the browser slows timers down. */
@@ -163,6 +220,7 @@ type Clock =
   | { state: 'paused'; phase: number; leftMs: number };
 
 interface DrillStepProps {
+  routineId: string;
   drill: StretchRoutine['drills'][number];
   isFirst: boolean;
   onBack: () => void;
@@ -170,11 +228,13 @@ interface DrillStepProps {
   onDone: () => void;
 }
 
-function DrillStep({ drill, isFirst, onBack, onSkip, onDone }: DrillStepProps) {
+function DrillStep({ routineId, drill, isFirst, onBack, onSkip, onDone }: DrillStepProps) {
   const [{ timed, rounds, phases }] = useState(() => parseDose(drill.durationOrReps));
   const [clock, setClock] = useState<Clock>({ state: 'idle', phase: 0 });
   const [now, setNow] = useState(() => Date.now());
   const sound = useWorkouts(({ prefs }) => prefs.sound);
+  const visuals = useStretchVisuals();
+  const guide = visuals?.guideFor(routineId, drill.nameAr);
   const { side, round, seconds = 0 } = phases[clock.phase]!;
 
   useEffect(() => {
@@ -218,69 +278,72 @@ function DrillStep({ drill, isFirst, onBack, onSkip, onDone }: DrillStepProps) {
           <bdi>{drill.nameAr}</bdi>
         </h3>
         <p className="text-sm text-ink-muted">{drill.targetAr}</p>
-        <p className="pt-1 leading-relaxed">{drill.cueAr}</p>
+        {!guide && <p className="pt-1 leading-relaxed">{drill.cueAr}</p>}
       </div>
 
-      <div className="rounded-2xl bg-surface-raised p-4 text-center">
-        {timed ? (
-          <>
-            {(side || rounds > 1) && (
-              <p aria-live="polite" data-side className="font-semibold text-accent">
-                {[side && SIDE_LABELS[side], rounds > 1 && `جولة ${round} من ${rounds}`].filter(Boolean).join(' · ')}
-              </p>
-            )}
-            <p>
-              <bdi dir="ltr" role="timer" className="text-5xl leading-tight font-bold tabular-nums">
+      {visuals && guide && <visuals.StepGuide guide={guide} name={drill.nameAr} tip={drill.cueAr} />}
+
+      <div className={actions}>
+        <div className="flex min-h-16 items-center justify-between gap-3 rounded-2xl bg-surface-raised px-4 py-1.5">
+          {timed ? (
+            <>
+              <div className="min-w-0">
+                {(side || rounds > 1) && (
+                  <p aria-live="polite" data-side className="font-semibold text-accent">
+                    {[side && SIDE_LABELS[side], rounds > 1 && `جولة ${round} من ${rounds}`].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+                <p className="text-sm text-ink-muted">
+                  {clock.state === 'finished'
+                    ? 'تمام، خلصت الخطوة دي.'
+                    : switching > 0
+                      ? `ظبّط وضعك، هنبدأ بعد ${switching}`
+                      : clock.state === 'paused'
+                        ? 'واقف مؤقتاً'
+                        : drill.durationOrReps}
+                </p>
+              </div>
+              <bdi dir="ltr" role="timer" className="shrink-0 text-4xl leading-tight font-bold tabular-nums">
                 {clockText(Math.min(seconds, Math.ceil(leftMs / 1000)) * 1000)}
               </bdi>
-            </p>
-            <p className="min-h-6 text-sm text-ink-muted">
-              {clock.state === 'finished'
-                ? 'تمام، خلصت الخطوة دي.'
-                : switching > 0
-                  ? `ظبّط وضعك، هنبدأ بعد ${switching}`
-                  : clock.state === 'paused'
-                    ? 'واقف مؤقتاً'
-                    : drill.durationOrReps}
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="text-3xl leading-snug font-bold">{drill.durationOrReps}</p>
-            {side && <p className="text-sm text-ink-muted">كمّل جنب يمين، وبعده جنب شمال.</p>}
-          </>
-        )}
-      </div>
-
-      {!timed || clock.state === 'finished' ? (
-        <button type="button" onClick={onDone} className={primary}>
-          <Check aria-hidden className="size-5" />
-          {timed ? 'اللي بعده' : 'عملتها، اللي بعده'}
-        </button>
-      ) : clock.state === 'running' ? (
-        <button
-          type="button"
-          onClick={() =>
-            setClock({ state: 'paused', phase: clock.phase, leftMs: Math.max(0, clock.endsAt - Date.now()) })
-          }
-          className={primary}
-        >
-          <Pause aria-hidden className="size-5" />
-          إيقاف مؤقت
-        </button>
-      ) : (
-        <button type="button" onClick={() => start(clock.state === 'idle' ? leftMs + SWITCH_SEC * 1000 : leftMs)} className={primary}>
-          <Play aria-hidden className="size-5 -scale-x-100" />
-          {clock.state === 'paused' ? 'كمّل' : 'ابدأ'}
-        </button>
-      )}
-      <div className="flex gap-2">
-        <button type="button" disabled={isFirst} onClick={onBack} className={secondary}>
-          السابق
-        </button>
-        <button type="button" onClick={onSkip} className={secondary}>
-          تخطي
-        </button>
+            </>
+          ) : (
+            <>
+              <p className="text-xl leading-snug font-bold">{drill.durationOrReps}</p>
+              {side && <p className="text-sm text-ink-muted">يمين، وبعده شمال.</p>}
+            </>
+          )}
+        </div>
+        <div className="flex gap-2">
+          {!timed || clock.state === 'finished' ? (
+            <button type="button" onClick={onDone} className={stepPrimary}>
+              <Check aria-hidden className="size-5" />
+              {timed ? 'اللي بعده' : 'عملتها، اللي بعده'}
+            </button>
+          ) : clock.state === 'running' ? (
+            <button
+              type="button"
+              onClick={() =>
+                setClock({ state: 'paused', phase: clock.phase, leftMs: Math.max(0, clock.endsAt - Date.now()) })
+              }
+              className={stepPrimary}
+            >
+              <Pause aria-hidden className="size-5" />
+              إيقاف مؤقت
+            </button>
+          ) : (
+            <button type="button" onClick={() => start(clock.state === 'idle' ? leftMs + SWITCH_SEC * 1000 : leftMs)} className={stepPrimary}>
+              <Play aria-hidden className="size-5 -scale-x-100" />
+              {clock.state === 'paused' ? 'كمّل' : 'ابدأ'}
+            </button>
+          )}
+          <button type="button" disabled={isFirst} onClick={onBack} className={stepSecondary}>
+            السابق
+          </button>
+          <button type="button" onClick={onSkip} className={stepSecondary}>
+            تخطي
+          </button>
+        </div>
       </div>
     </div>
   );

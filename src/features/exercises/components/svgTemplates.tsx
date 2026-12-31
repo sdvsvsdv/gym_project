@@ -13,7 +13,7 @@ import { sceneFor, type ViewId } from '../visual/scenes.ts';
 const OUTLINE = 'var(--color-surface)';
 
 /** Paint for filled shapes. The body is outlined in the card colour, so crossing limbs stay readable. */
-const AREA: Record<Tone | 'far', { fill: string; stroke: string; fillOpacity?: number }> = {
+export const AREA: Record<Tone | 'far', { fill: string; stroke: string; fillOpacity?: number }> = {
   body: { fill: '#868c96', stroke: OUTLINE },
   far: { fill: '#565b64', stroke: OUTLINE },
   direct: { fill: 'var(--color-accent)', stroke: OUTLINE },

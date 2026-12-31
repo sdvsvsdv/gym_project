@@ -38,11 +38,11 @@ export const CAMERAS: Record<ViewId, Camera> = {
 
 // --- Equipment ---
 
-const line = (tone: Tone, width: number, ...points: V3[]): Shape => ({ kind: 'line', tone, width, points });
-const disc = (tone: Tone, at: V3, r: number, normal: V3 = [0, 0, 1]): Shape => ({ kind: 'disc', tone, at, r, normal });
+export const line = (tone: Tone, width: number, ...points: V3[]): Shape => ({ kind: 'line', tone, width, points });
+export const disc = (tone: Tone, at: V3, r: number, normal: V3 = [0, 0, 1]): Shape => ({ kind: 'disc', tone, at, r, normal });
 
 /** Cuboid seen from any side. `tilt` turns it around the sideways axis, in degrees. */
-function pad(at: V3, size: V3, tilt = 0, tone: Tone = 'pad'): Shape {
+export function pad(at: V3, size: V3, tilt = 0, tone: Tone = 'pad'): Shape {
   const balls = [-0.5, 0.5].flatMap((x) =>
     [-0.5, 0.5].flatMap((y) =>
       [-0.5, 0.5].map((z) => ({

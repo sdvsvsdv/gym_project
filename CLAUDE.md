@@ -41,6 +41,7 @@ It is **NOT** a cold static tracker ("fill form → get number"). It MUST feel l
 │   ├── features/             # Vertical feature slices (ui + hooks per domain)
 │   │   ├── dashboard/        # Daily briefing, attendance check-in, quick nudges
 │   │   ├── workout/          # Active session, logger, swaps, tweaks panel, debrief
+│   │   ├── stretches/        # Warm-up/stretch player; visual/ = lazy 2-frame SVG guides (keyed by step name)
 │   │   ├── exercises/        # Library, hybrid GIF+SVG viewer, minor muscles
 │   │   ├── programs/         # Modular Hybrid mixer & Powerlifting block builder
 │   │   ├── tweaks/           # Technique Tweaks Lab (experiments & sweet-spot lock)
