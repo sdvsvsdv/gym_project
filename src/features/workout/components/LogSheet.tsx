@@ -4,6 +4,7 @@ import type { Exercise, WorkoutLog } from '../../../db/types.ts';
 import { formatDateTime } from '../../../utils/dates.ts';
 import type { WeightUnit } from '../../../utils/numbers.ts';
 import { e1RMText, effortText, setLabels, setText } from '../format.ts';
+import { SweetSpotNote } from '../../tweaks/components/SweetSpotNote.tsx';
 import { deleteWorkout } from '../workoutStore.ts';
 import { SessionStats } from './SessionStats.tsx';
 import { SwapNote } from './SwapNote.tsx';
@@ -57,6 +58,7 @@ export function LogSheet({ log, exerciseMap, unit, onClose }: LogSheetProps) {
                 {exerciseMap.get(exerciseId)?.nameAr ?? 'تمرينة ممسوحة'}
               </h3>
               <SwapNote logged={logged} replaced={exerciseMap.get(replacedFromExerciseId ?? '')} />
+              <SweetSpotNote exercise={exerciseMap.get(exerciseId)} snapshot={logged.activeTweaksSnapshot} />
               <ol className="mt-1 divide-y divide-line">
                 {sets.map((set, i) => {
                   const e1RM = e1RMText(set, unit);

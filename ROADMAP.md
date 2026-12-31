@@ -30,7 +30,7 @@
 - [x] **1.4 Mid-Workout Smart & Supported Swap Engine:**
   - Pure engine `src/engine/swapEngine.ts` matching `movementPattern`, primary muscles, equipment availability, and `isSupported` preference (e.g., Barbell Bent-Over Row → Chest-Supported Row machine OR Incline Dumbbell Bench Row).
   - UI modal with 1-tap actions: **`بدّل النهارده بس`** (session only) vs **`بدّل واحفظ في جدولي`** (updates active program).
-- [ ] **1.5 Technique Tweaks Lab (`تريكات التكنيك`):**
+- [x] **1.5 Technique Tweaks Lab (`تريكات التكنيك`):**
   - Per-exercise setup "knobs" (e.g., Squat: stance width, toe flare, bar position, grip width; Bench: grip, arch, touch point; Deadlift: stance, grip, hip height).
   - Shows recommended starting baseline + lets user log **one-variable tweak experiments** linked to session performance (`e1RM`, `RPE`, comfort 1–5).
   - **Guided sequential test queue** per exercise (e.g., Squat: test 5 stance widths across sessions): tracks tried vs remaining options, resumes the remaining ones next session, then auto-advances to the next knob (grip, bar position…). See `tweakTestQueue` in `DATA_SCHEMA.md` 2.5.

@@ -5,6 +5,7 @@ import { watchExercises } from './db/exerciseStore.ts';
 import { watchProfile } from './db/profileStore.ts';
 import { ensureSeeded, openDatabase } from './db/seed.ts';
 import { watchAttendance } from './features/dashboard/attendanceStore.ts';
+import { watchTweaks } from './features/tweaks/tweakStore.ts';
 import { watchWorkouts } from './features/workout/workoutStore.ts';
 import './index.css';
 
@@ -17,6 +18,7 @@ databaseReady.catch((error: unknown) => console.warn('Local database unavailable
 watchProfile(databaseReady);
 watchAttendance(databaseReady);
 watchWorkouts(databaseReady);
+watchTweaks(databaseReady);
 watchExercises(databaseReady.then(ensureSeeded));
 
 window.history.scrollRestoration = 'manual'; // AppShell restores positions itself

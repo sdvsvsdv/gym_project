@@ -20,24 +20,28 @@ export const EDIT_PROFILE_PATH = '/profile';
 export const EXERCISES_PATH = '/exercises';
 export const NEW_EXERCISE_PATH = '/exercises/new';
 export const ACTIVE_WORKOUT_PATH = '/workout/active';
+export const TWEAKS_PATH = '/tweaks';
 
 export const exercisePath = (id: string) => `${EXERCISES_PATH}/${encodeURIComponent(id)}`;
 export const editExercisePath = (id: string) => `${exercisePath(id)}/edit`;
 
 /** Screens reached from a tab. `undefined` for the tabs themselves. */
 export function parentPath(pathname: string): string | undefined {
-  if (pathname === EXERCISES_PATH || pathname === ACTIVE_WORKOUT_PATH) return '/workout';
+  if ([EXERCISES_PATH, ACTIVE_WORKOUT_PATH, TWEAKS_PATH].includes(pathname)) return '/workout';
   return pathname.startsWith(`${EXERCISES_PATH}/`) ? EXERCISES_PATH : undefined;
 }
 
-/** Tab to highlight: the exercise library and the session live under the workout tab. */
+/** Tab to highlight: the exercise library, the tweaks lab and the session live under the workout tab. */
 export function activeTabPath(pathname: string): string {
-  return pathname.startsWith(EXERCISES_PATH) || pathname === ACTIVE_WORKOUT_PATH ? '/workout' : pathname;
+  const underWorkout =
+    pathname.startsWith(EXERCISES_PATH) || pathname === ACTIVE_WORKOUT_PATH || pathname === TWEAKS_PATH;
+  return underWorkout ? '/workout' : pathname;
 }
 
 export function screenTitle(pathname: string): string {
   if (pathname === SETTINGS_PATH) return 'الإعدادات';
   if (pathname === ACTIVE_WORKOUT_PATH) return 'تمرينة شغالة';
+  if (pathname === TWEAKS_PATH) return 'معمل التريكات';
   if (pathname === EXERCISES_PATH) return 'مكتبة التمارين';
   if (pathname.startsWith(`${EXERCISES_PATH}/`)) return 'التمرينة';
   return TABS.find((tab) => tab.path === pathname)?.label ?? 'الكوتش';

@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { editExercisePath, EXERCISES_PATH } from '../../app/navigation.ts';
 import {
   CNS_LABELS,
-  knobOptionLabel,
   MUSCLE_LABELS,
   PAIN_AREA_LABELS,
   PATTERN_LABELS,
@@ -13,6 +12,9 @@ import { BIG3_LABELS, EQUIPMENT_LABELS } from '../../config/profileOptions.ts';
 import { deleteCustomExercise, useExercises } from '../../db/exerciseStore.ts';
 import type { Exercise } from '../../db/types.ts';
 import { safeHttpUrl, siteName } from '../../utils/urls.ts';
+import { SweetSpotNote } from '../tweaks/components/SweetSpotNote.tsx';
+import { TweaksLabSection } from '../tweaks/components/TweaksLabSection.tsx';
+import { useSweetSpots } from '../tweaks/tweakStore.ts';
 import { TrainThisButton } from '../workout/components/TrainThisButton.tsx';
 import { DeleteSheet } from './components/DeleteSheet.tsx';
 import { ExerciseCard } from './components/ExerciseCard.tsx';
@@ -102,6 +104,7 @@ function ExerciseDetail({ exercise, library }: { exercise: Exercise; library: re
   const navigate = useNavigate();
   const [deletion, setDeletion] = useState<'closed' | 'open' | 'busy' | 'failed'>('closed');
   const sourceUrl = safeHttpUrl(exercise.sourceUrl);
+  const sweetSpots = useSweetSpots(exercise.id);
 
   // A swap may point at a custom exercise that was deleted since.
   const find = (ids: readonly string[]) =>
@@ -142,7 +145,10 @@ function ExerciseDetail({ exercise, library }: { exercise: Exercise; library: re
           </ul>
         </header>
 
-        <ExerciseVisual exercise={exercise} />
+        <div>
+          <ExerciseVisual exercise={exercise} />
+          <SweetSpotNote exercise={exercise} snapshot={sweetSpots} />
+        </div>
         <TrainThisButton exercise={exercise} />
 
         {sourceUrl && (
@@ -197,33 +203,7 @@ function ExerciseDetail({ exercise, library }: { exercise: Exercise; library: re
           </Section>
         )}
 
-        {exercise.tweakKnobs.length > 0 && (
-          <Section title="تفاصيل تجرّبها" note="غيّر حاجة واحدة بس كل مرة، وشوف إيه اللي بيريّحك.">
-            <ul className="space-y-2">
-              {exercise.tweakKnobs.map((knob) => (
-                <li key={knob.key} className="rounded-2xl border border-line bg-surface p-4">
-                  <p className="font-semibold">
-                    {knob.labelAr}{' '}
-                    <bdi dir="ltr" className="text-sm font-normal text-ink-muted">
-                      {knob.labelEn}
-                    </bdi>
-                  </p>
-                  <p className="mt-1 text-sm">
-                    {knob.options.map((option, i) => (
-                      <span key={option}>
-                        {i > 0 && <span className="text-ink-muted"> · </span>}
-                        <bdi className={option === knob.defaultOption ? 'font-semibold text-accent' : undefined}>
-                          {knobOptionLabel(option)}
-                        </bdi>
-                      </span>
-                    ))}
-                  </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{knob.effectNoteAr}</p>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        )}
+        <TweaksLabSection exercise={exercise} />
 
         {directSwaps.length > 0 && (
           <Section title="بدايل مباشرة" note="قريبة منها في الشغل، لو الجهاز زحمة أو عايز تغيّر.">

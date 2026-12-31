@@ -229,10 +229,12 @@ export interface WorkoutLog {
 
 ### 2.5 `tweakExperiments` (indexes: `id, exerciseId, date`)
 ```ts
+export type TweakPerfTag = 'more_stable' | 'stronger' | 'deeper' | 'less_strain' | 'uncomfortable';
+
 export interface TweakExperiment {
   id: string;
   exerciseId: string;
-  knobs: Record<string, string>; // e.g. { stance_width: "wide", toe_flare: "30deg", bar_position: "low" }
+  knobs: Record<string, string>; // Tested value under `changedVariable`, next to the sweet spots in use, e.g. { stance_width: "wide", toe_flare: "30deg" }
   changedVariable: string;       // Enforce 1-variable-at-a-time clarity
   date: ISODate;
   workoutLogId?: string;
@@ -240,11 +242,16 @@ export interface TweakExperiment {
   avgRpe?: number;
   comfortScore: 1 | 2 | 3 | 4 | 5;
   barFeelNotesAr: string;
-  isSweetSpot: boolean;          // Only 1 active sweet spot per exercise
+  isSweetSpot: boolean;          // Only 1 per exerciseId + changedVariable
+  perfTags?: TweakPerfTag[];
+  photoNote?: string;            // What the user saw in the reference photo. The photo itself is never stored
+  loggedAt?: ISOTimestamp;       // Orders tests of the same day
 }
 ```
 
-> **`tweakTestQueue` (concept, built in task 1.5):** one queue per exercise walks through `tweakKnobs` in order and, inside each knob, through its `options`. Tried options are derived from existing `tweakExperiments` rows (`exerciseId` + `changedVariable` + `knobs`), so only the order and the current knob need storing. Task 1.5 decides where that lives.
+> **`tweakTestQueue` is derived, not stored:** `src/engine/tweakQueue.ts` walks each exercise's knobs in order and, inside each knob, its options. Knobs and options come from `src/engine/tweakCatalog.ts` (the seeded `tweakKnobs` rows only serve exercises missing from it). Tried options come from the rows here (`changedVariable` + `knobs[changedVariable]`), so the queue resumes in any later session. The only stored state is `settings.workoutPrefs.skippedTweakKnobs`.
+>
+> **Sweet spot:** setting one clears the others of the same `exerciseId` + `changedVariable` in one transaction. The same transaction refreshes `activeTweaksSnapshot` of the session in progress. Adding or swapping in an exercise also loads its own snapshot.
 
 ### 2.6 `attendanceLog` (key: `date`)
 ```ts
@@ -394,6 +401,7 @@ export interface WorkoutPrefs {
   keepAwake: boolean;          // Screen stays on during a session
   effortScale: 'rpe' | 'rir';  // Scale the logger asks for. Both are always stored
   preferredSwaps?: Record<string, string>; // Original exercise id → favourite replacement id. Task 2.1 applies them to new programs
+  skippedTweakKnobs?: Record<string, string[]>; // Exercise id → knob keys the user passed over in the test queue
 }
 
 export interface AppSettings {

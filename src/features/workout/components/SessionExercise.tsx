@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { exercisePath } from '../../../app/navigation.ts';
 import { ConfirmSheet } from '../../../components/Sheet.tsx';
 import type { Exercise, LoggedExercise, LoggedSet, PainReport, UserProfile, WorkoutLog } from '../../../db/types.ts';
+import { TweakStrip } from '../../tweaks/components/TweakStrip.tsx';
 import { getMidSetCoachReply, setsLabel } from '../../../engine/coachRules.ts';
 import type { SwapRequest } from '../../../engine/swapEngine.ts';
 import { isCompleted, lastPerformance, reference1RM, type SetChanges } from '../../../engine/workoutMath.ts';
@@ -151,6 +152,9 @@ export function SessionExercise(props: SessionExerciseProps) {
               <Trash2 aria-hidden className="size-5" />
             </button>
           </div>
+
+          {/* No experiments on a lift that a red flag has stopped. */}
+          {exercise && !stopped && <TweakStrip logged={logged} exercise={exercise} />}
 
           {stopped && (
             <div>

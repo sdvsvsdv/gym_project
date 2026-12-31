@@ -22,7 +22,10 @@ export function Sheet({ title, onClose, children }: SheetProps) {
     <dialog
       ref={dialog}
       aria-labelledby={id}
-      onClose={onClose}
+      // React passes on the closing of a sheet opened from inside this one, which must stay open.
+      onClose={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
       // The content fills the dialog, so a click on the element itself is a backdrop tap.
       onClick={(event) => {
         if (event.target === event.currentTarget) event.currentTarget.close();

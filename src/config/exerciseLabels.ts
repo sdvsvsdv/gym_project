@@ -1,4 +1,11 @@
-import type { Exercise, LoggedExercise, MovementPattern, MuscleGroup, PainArea } from '../db/types.ts';
+import type {
+  Exercise,
+  LoggedExercise,
+  MovementPattern,
+  MuscleGroup,
+  PainArea,
+  TweakPerfTag,
+} from '../db/types.ts';
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
   quads: 'الأمامية (Quads)',
@@ -82,39 +89,10 @@ export const CNS_LABELS: Record<Exercise['cnsCost'], string> = {
   5: 'عالي جداً',
 };
 
-const KNOB_OPTION_LABELS: Record<string, string> = {
-  narrow: 'ضيقة',
-  hip: 'قد الحوض',
-  shoulder: 'قد الكتف',
-  wide: 'واسعة',
-  very_wide: 'واسعة جداً',
-  max_legal: 'أقصى عرض مسموح',
-  close: 'ضيقة',
-  medium: 'متوسط',
-  flat: 'مستوي',
-  raised: 'مرفوع',
-  moderate: 'متوسطة',
-  high: 'عالي',
-  low: 'واطي',
-  middle: 'في النص',
-  upper_chest: 'أعلى الصدر',
-  mid_chest: 'نص الصدر',
-  lower_chest: 'أسفل الصدر',
-  tucked: 'لازق في الجسم',
-  flared: 'مفتوح',
-  double_overhand: 'Double overhand',
-  mixed: 'Mixed',
-  hook: 'Hook',
-  straps: 'Straps',
-  overhand: 'Overhand',
-  neutral: 'Neutral',
-  underhand: 'Underhand',
-  parallel: 'موازي للأرض',
-  short: 'قصير',
-  long: 'طويل',
+export const PERF_TAG_LABELS: Record<TweakPerfTag, string> = {
+  more_stable: 'ثبات أعلى',
+  stronger: 'أقوى',
+  deeper: 'عمق أحسن',
+  less_strain: 'أقل شد',
+  uncomfortable: 'مش مريح',
 };
-
-/** Stored option keys are stable English; angles such as `45deg` read as `45°`. */
-export function knobOptionLabel(option: string): string {
-  return KNOB_OPTION_LABELS[option] ?? option.replace(/deg$/, '°');
-}

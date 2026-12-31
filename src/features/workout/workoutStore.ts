@@ -21,6 +21,7 @@ import {
   withPreferredSwap,
   type SwapReason,
 } from '../../engine/swapEngine.ts';
+import { buildSweetSpotSnapshot, withTweaksSnapshot } from '../../engine/tweakQueue.ts';
 import {
   isCompleted,
   lastPerformance,
@@ -102,7 +103,7 @@ async function attempt<T>(write: () => Promise<T>): Promise<T | undefined> {
 }
 
 /** `change` receives the stored preferences, so two quick changes cannot undo each other. */
-const editPrefs = (change: (prefs: WorkoutPrefs) => WorkoutPrefs) =>
+export const editPrefs = (change: (prefs: WorkoutPrefs) => WorkoutPrefs) =>
   db.transaction('rw', db.settings, async () => {
     const settings = await db.settings.get('app');
     await db.settings.update('app', { workoutPrefs: change(settings?.workoutPrefs ?? DEFAULT_PREFS) });
@@ -172,18 +173,35 @@ const editExercise = (logId: string, exerciseId: string, edit: (exercise: Logged
 
 export const renameWorkout = (logId: string, titleAr: string) => editSession(logId, (log) => ({ ...log, titleAr }));
 
-/** Adds an exercise with one planned set. `from` fills it in, usually with last time's numbers. */
-const addExercise = (
+/** Current sweet spots of an exercise. The caller's transaction must cover `tweakExperiments`. */
+export const readSweetSpots = async (exerciseId: string): Promise<Record<string, string>> =>
+  buildSweetSpotSnapshot(await db.tweakExperiments.where('exerciseId').equals(exerciseId).toArray(), exerciseId);
+
+/**
+ * Adds an exercise with one planned set and the user's sweet spots for it.
+ * `from` fills the set in, usually with last time's numbers.
+ */
+async function addExercise(
   logId: string,
   exerciseId: string,
   from: Pick<LoggedSet, 'weight' | 'reps'> | undefined,
   ref1RMKg: number | undefined,
-) =>
-  editSession(logId, (log) =>
-    log.exercises.some((exercise) => exercise.exerciseId === exerciseId)
-      ? log
-      : { ...log, exercises: [...log.exercises, { exerciseId, sets: [mergeSet(newSet(from), {}, ref1RMKg)] }] },
+): Promise<boolean> {
+  const saved = await attempt(() =>
+    db.transaction('rw', db.workoutLogs, db.tweakExperiments, async () => {
+      const added = withTweaksSnapshot(
+        { exerciseId, sets: [mergeSet(newSet(from), {}, ref1RMKg)] },
+        await readSweetSpots(exerciseId),
+      );
+      return editSession(logId, (log) =>
+        log.exercises.some((exercise) => exercise.exerciseId === exerciseId)
+          ? log
+          : { ...log, exercises: [...log.exercises, added] },
+      );
+    }),
   );
+  return saved === true;
+}
 
 /** Adds an exercise to the session in progress, starting one when there is none. */
 export async function openWithExercise(
@@ -217,7 +235,7 @@ export interface SwapChoice {
 const SWAP_NOTICES = {
   session: 'اتبدّل النهارده بس.',
   program: 'اتبدّل النهارده واتحفظ في جدولك.',
-  preferred: 'اتبدّل النهارده واتحفظ كبديلك المفضّل (لما تفعل جدول في 2.1 هيتطبق عليه تلقائي)',
+  preferred: 'اتبدّل النهارده واتحفظ كبديلك المفضّل، وهيتطبّق لما تفعّل جدولك.',
   original: 'رجعت لتمرينتك الأصلية، ومفيش بديل مفضّل ليها.',
 };
 
@@ -229,8 +247,9 @@ export async function swapExercise(
   estimated1RM: UserProfile['estimated1RM'] | undefined,
 ): Promise<boolean> {
   const { logs } = useWorkouts.getState();
+  const tables = [db.workoutLogs, db.programs, db.settings, db.tweakExperiments];
   const saved = await attempt(() =>
-    db.transaction('rw', db.workoutLogs, db.programs, db.settings, async (): Promise<keyof typeof SWAP_NOTICES> => {
+    db.transaction('rw', tables, async (): Promise<keyof typeof SWAP_NOTICES> => {
       const log = await db.workoutLogs.get(logId);
       const from = log?.exercises.find(({ exerciseId }) => exerciseId === fromExerciseId);
       if (!log || !isActive(log) || !from) throw new Error('Session is no longer open');
@@ -243,7 +262,14 @@ export async function swapExercise(
         newId: () => crypto.randomUUID(),
       });
       if (exercises === log.exercises) throw new Error(`Already in the session: ${to.id}`);
-      await db.workoutLogs.put({ ...log, exercises: [...exercises] });
+      // The replacement gets its own sweet spots, never those of the exercise it stands in for.
+      const sweetSpots = await readSweetSpots(to.id);
+      await db.workoutLogs.put({
+        ...log,
+        exercises: exercises.map((entry) =>
+          entry.exerciseId === to.id ? withTweaksSnapshot(entry, sweetSpots) : entry,
+        ),
+      });
       if (!remember) return 'session';
 
       const rootId = swapRootId(from);

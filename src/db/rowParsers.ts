@@ -36,6 +36,7 @@ import type {
   ProgramExerciseSlot,
   StretchRoutine,
   TweakKnobDef,
+  TweakPerfTag,
   UserProfile,
   WorkoutPrefs,
 } from './types.ts';
@@ -257,6 +258,15 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
     comfortScore: score5,
     barFeelNotesAr: text,
     isSweetSpot: bool,
+    perfTags: optional(
+      list(
+        oneOf<TweakPerfTag>({
+          more_stable: true, stronger: true, deeper: true, less_strain: true, uncomfortable: true,
+        }),
+      ),
+    ),
+    photoNote: optional(text),
+    loggedAt: optional(timestamp),
   }),
   attendanceLog: object({
     date: day,
@@ -385,6 +395,7 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
         keepAwake: bool,
         effortScale: oneOf({ rpe: true, rir: true }),
         preferredSwaps: optional(record(text, text)),
+        skippedTweakKnobs: optional(record(text, texts)),
       }),
     ),
     schemaVersion: num,
