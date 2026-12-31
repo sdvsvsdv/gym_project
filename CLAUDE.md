@@ -31,7 +31,7 @@ It is **NOT** a cold static tracker ("fill form → get number"). It MUST feel l
 │   ├── config/               # App constants, discipline presets, AI endpoints
 │   ├── db/                   # Dexie setup, migrations, seed data, export/import JSON
 │   ├── engine/               # Pure TS logic (NO React imports!):
-│   │   ├── volumeFatigue.ts  # Direct/indirect sets, CNS & joint load
+│   │   ├── volumeEngine.ts   # Direct/indirect sets, readiness, joints, overlaps
 │   │   ├── powerlifting.ts   # %1RM, RPE/RIR, e1RM, variation selector
 │   │   ├── swapEngine.ts     # Smart & supported-alternative ranking
 │   │   ├── warmupEngine.ts   # Warm-up ramp, plates, day focus & routine matching
@@ -42,6 +42,7 @@ It is **NOT** a cold static tracker ("fill form → get number"). It MUST feel l
 │   │   ├── dashboard/        # Daily briefing, attendance check-in, quick nudges
 │   │   ├── workout/          # Active session, logger, swaps, tweaks panel, debrief
 │   │   ├── stretches/        # Warm-up/stretch player; visual/ = lazy 2-frame SVG guides (keyed by step name)
+│   │   ├── volume/           # Lazy weekly load screen + slim entry card (its CNS hook stays in the main bundle)
 │   │   ├── exercises/        # Library, hybrid GIF+SVG viewer, minor muscles
 │   │   ├── programs/         # Modular Hybrid mixer & Powerlifting block builder
 │   │   ├── tweaks/           # Technique Tweaks Lab (experiments & sweet-spot lock)

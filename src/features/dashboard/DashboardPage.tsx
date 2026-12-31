@@ -3,6 +3,7 @@ import { Toast, type Notice } from '../../components/Toast.tsx';
 import type { ISODate } from '../../db/types.ts';
 import { useToday } from '../../utils/useToday.ts';
 import { ProfileCard } from '../settings/ProfileCard.tsx';
+import { WeekLoadCard } from '../volume/WeekLoadCard.tsx';
 import { useAttendance } from './attendanceStore.ts';
 import { BriefingCard } from './components/BriefingCard.tsx';
 import { CheckInForm } from './components/CheckInForm.tsx';
@@ -33,6 +34,7 @@ export function DashboardPage() {
               </h2>
               <CheckInForm key={today} date={today} entry={entry} onNotice={setNotice} />
             </section>
+            <WeekLoadCard />
             <WeekCard today={today} onPick={setOpenDay} />
           </>
         ) : (

@@ -41,9 +41,10 @@
   - Generates pre-workout routine tailored to today's split/first compound lift: general blood-flow (2–4 min) → dynamic joint mobility → muscle activation → **auto-calculated barbell ramp-up sets** from today's working weight!
   - Separate Pre-workout (dynamic) vs Post-workout (static cool-down) stretch routines per split (Leg, Upper, Push, Pull, Full Body).
   - **1.6.1:** Lazy, offline 2-frame SVG guides (`البداية ↔ النهاية`) for every warm-up/stretch step, with simple cues and a YouTube search link. Looked up by step name in `src/features/stretches/visual/stretchVisualCatalog.ts`, so no migration.
-- [ ] **1.7 Weekly Volume, Indirect Muscles & CNS Fatigue Engine:**
-  - Pure engine `src/engine/volumeFatigue.ts` implementing direct (`1.0`) and indirect (`0.5` / `0.25`) weekly set counting + separate **CNS/Systemic** vs **Local Muscular** vs **Joint Stress** scores.
+- [x] **1.7 Weekly Volume, Indirect Muscles & CNS Fatigue Engine:**
+  - Pure engine `src/engine/volumeEngine.ts` implementing direct (`1.0`) and indirect (`0.5` / `0.25`) weekly set counting + separate **CNS/Systemic** vs **Local Muscular** vs **Joint Stress** scores.
   - Handles 3×–6×/week frequencies. Visual heatmap/bars showing under-trained muscles (including minor/discipline muscles), over-overlap warnings, and recovery recommendations.
+  - **Phase 1 is complete.**
 
 ---
 

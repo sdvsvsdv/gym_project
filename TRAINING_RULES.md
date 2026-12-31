@@ -26,7 +26,7 @@
 
 ---
 
-## 3. Weekly Volume, Direct/Indirect Muscles & Fatigue Engine (`volumeFatigue.ts`)
+## 3. Weekly Volume, Direct/Indirect Muscles & Fatigue Engine (`volumeEngine.ts`, CNS math in `workoutMath.ts`)
 - **Working Sets Only:** Exclude `isWarmup === true` sets.
 - **Muscle Accounting:** For each completed/planned set of exercise $E$:
   $$\text{EffectiveSets}(m) += \text{factor}_{E,m} \quad (\text{direct}=1.0,\ \text{synergist}=0.5,\ \text{stabilizer}=0.25)$$
@@ -40,14 +40,18 @@
   - `RPE 9–9.5` (`86–94%`) → `1.3`
   - `RPE 10` (`>= 95%`) → `1.6`
   - RPE wins when both are known. With neither, use `1.0`.
-  - Session tier (starting values, tune in 1.7): `< 20` light, `20–40` moderate, `> 40` heavy.
+  - Session tier: `< 30` light, `30–<50` moderate, `>= 50` heavy.
+  - Rolling 7-day tier: `< 90` light, `90–<180` moderate, `180–<270` high, `>= 270` needs a deload. Two consecutive days totalling `>= 100` within the last three days also count as high.
+- **Joint Stress:** $\sum \text{sets} \times \text{IntensityMult} \times \text{jointStress}$ per week. High from 60 (shoulder, knee), 50 (elbow), 45 (hip, lower back), 30 (wrist, ankle, neck); moderate from half of that.
+- **Local Readiness:** per session, `< 3` effective sets need 24h, `3–<6` need 48h, `>= 6` need 72h (small fast-recovering muscles 24h less, never under 24h). Stabilizer work is ignored.
 - **Frequency & Recovery Warnings (3–6 days/week):**
-  - **Direct + High-Overlap Guard:** Warn if the same muscle group gets **hard direct work (`RPE >= 8`) two consecutive days** (< 36–48h gap).
-  - **CNS Back-to-Back Guard:** Warn if two consecutive sessions both exceed **High CNS threshold** (e.g., Heavy Squat + Heavy Deadlift or Heavy Deadlift + Max-Effort Row). Offer: shift order, drop 1 set, or swap second session's pull to a **Chest-Supported** variation!
+  - **Direct + High-Overlap Guard:** Warn if the same muscle group gets **hard direct work (`RPE >= 8`) two consecutive days** (`>= 3` hard direct sets in both; small fast-recovering muscles are exempt).
+  - **CNS Back-to-Back Guard:** Warn if a moderate or heavy session is followed by a **heavy** one the same or the next day, or if both load the lower back or shoulder hard (e.g., Heavy Squat + Heavy Deadlift or Heavy Deadlift + Max-Effort Row). Offer: shift order, drop 1 set, or swap second session's pull to a **Chest-Supported** variation!
   - **Weekly Direct Set Bands (rough reference, user-adjustable):**
     - Under-stimulated: `< 6` effective sets/wk (flag minor neglected muscles too!)
     - Sweet zone (maintenance → growth): `8–18` effective sets/wk
     - High fatigue / watch recovery: `> 20` effective sets/wk
+    - The app blends ranges by `goalMix` (e.g., Biceps `4–14` for powerlifting, `8–20` for bodybuilding). Small muscles start at `2–12`, and the grip/core/mobility add-ons raise theirs by 2 sets.
   - **Deload Trigger Suggestion:** If `attendanceLog` shows 2+ days of `sleep <= 2` or `energy <= 2`, OR performance drops across 2 consecutive sessions with `soreness >= 4`, suggest a **Deload (-30–40% sets or -10–15% load)** for the week.
 
 ---

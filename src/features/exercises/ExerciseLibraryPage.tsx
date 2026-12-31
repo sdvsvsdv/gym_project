@@ -3,9 +3,10 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { NEW_EXERCISE_PATH } from '../../app/navigation.ts';
 import { ChoiceChip } from '../../components/ChoiceChip.tsx';
-import { PATTERN_LABELS, PATTERNS } from '../../config/exerciseLabels.ts';
+import { MUSCLE_LABELS, PATTERN_LABELS, PATTERNS } from '../../config/exerciseLabels.ts';
 import { EQUIPMENT_LABELS, FULL_GYM } from '../../config/profileOptions.ts';
 import { useExercises } from '../../db/exerciseStore.ts';
+import type { MuscleGroup } from '../../db/types.ts';
 import { filterExercises, LIBRARY_GROUPS, type LibraryGroup } from '../../engine/exerciseSearch.ts';
 import { ExerciseCard } from './components/ExerciseCard.tsx';
 import { exerciseCountLabel } from './countLabel.ts';
@@ -18,6 +19,8 @@ const GROUP_LABELS: Record<LibraryGroup, string> = {
   minor: 'عضلات منسية',
   custom: 'من عندي',
 };
+
+const MUSCLES = Object.keys(MUSCLE_LABELS) as MuscleGroup[];
 
 const member = <T extends string>(options: readonly T[], value: string | null) =>
   options.find((option) => option === value);
@@ -61,10 +64,11 @@ export function ExerciseLibraryPage() {
   const group = member(LIBRARY_GROUPS, params.get('group')) ?? 'all';
   const pattern = member(PATTERNS, params.get('pattern'));
   const equipment = member(FULL_GYM, params.get('gear'));
+  const muscle = member(MUSCLES, params.get('muscle')); // Set by links from the weekly volume screen.
 
   const results = useMemo(
-    () => filterExercises(exercises, { query, group, pattern, equipment }),
-    [exercises, query, group, pattern, equipment],
+    () => filterExercises(exercises, { query, group, pattern, equipment, muscle }),
+    [exercises, query, group, pattern, equipment, muscle],
   );
 
   const setFilter = (name: string, value: string) =>
@@ -83,7 +87,8 @@ export function ExerciseLibraryPage() {
     setFilter('q', text);
   };
 
-  const filtered = query !== '' || group !== 'all' || pattern !== undefined || equipment !== undefined;
+  const filtered =
+    query !== '' || group !== 'all' || pattern !== undefined || equipment !== undefined || muscle !== undefined;
 
   return (
     <>
@@ -144,6 +149,18 @@ export function ExerciseLibraryPage() {
         />
       </div>
 
+      {muscle && (
+        <button
+          type="button"
+          aria-label={`شيل فلتر العضلة: ${MUSCLE_LABELS[muscle]}`}
+          onClick={() => setFilter('muscle', '')}
+          className="mt-3 flex min-h-11 items-center gap-2 rounded-full border border-accent bg-accent/15 px-4 text-sm font-medium text-accent"
+        >
+          العضلة: {MUSCLE_LABELS[muscle]}
+          <X aria-hidden className="size-4" />
+        </button>
+      )}
+
       {status === 'ready' && (
         <Link
           to={NEW_EXERCISE_PATH}
@@ -189,7 +206,7 @@ export function ExerciseLibraryPage() {
             </ul>
           ) : (
             <p className="rounded-2xl border border-line bg-surface p-4 leading-relaxed text-ink-muted">
-              {group === 'custom' && !query && !pattern && !equipment
+              {group === 'custom' && !query && !pattern && !equipment && !muscle
                 ? 'لسه ماضفتش تمارين من عندك. شوفت تمرينة في فيديو؟ الصق اللينك والكابشن وهنجهزهالك.'
                 : 'مالقيناش حاجة بالمواصفات دي. جرّب اسم تاني، أو شيل فلتر، أو ضيفها من عندك.'}
             </p>

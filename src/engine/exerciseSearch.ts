@@ -9,6 +9,8 @@ export interface LibraryFilter {
   group: LibraryGroup;
   pattern?: MovementPattern;
   equipment?: EquipmentTag;
+  /** Trained at factor 0.5 or more. Exercises that hit it directly come first. */
+  muscle?: MuscleGroup;
 }
 
 const CORE_MUSCLES: ReadonlySet<MuscleGroup> = new Set(['abs', 'obliques', 'deep_core']);
@@ -61,12 +63,19 @@ function relevance(exercise: Exercise, query: string, terms: readonly string[]):
 
 /** Exercises that pass every filter, best match first. Without a query the library order is kept. */
 export function filterExercises(exercises: readonly Exercise[], filter: LibraryFilter): Exercise[] {
+  const { muscle } = filter;
   const inFilter = exercises.filter(
     (exercise) =>
       GROUP_TESTS[filter.group](exercise) &&
       (filter.pattern === undefined || exercise.movementPattern === filter.pattern) &&
-      (filter.equipment === undefined || exercise.equipment.includes(filter.equipment)),
+      (filter.equipment === undefined || exercise.equipment.includes(filter.equipment)) &&
+      (muscle === undefined || exercise.primaryMuscles.includes(muscle)),
   );
+  if (muscle !== undefined) {
+    const factor = ({ muscleWeights }: Exercise) =>
+      muscleWeights.find((weight) => weight.muscle === muscle)?.factor ?? 0;
+    inFilter.sort((a, b) => factor(b) - factor(a));
+  }
   const terms = toWords(filter.query);
   if (terms.length === 0) return inFilter;
   const query = normalizeText(filter.query);

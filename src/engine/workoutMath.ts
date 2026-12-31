@@ -1,4 +1,5 @@
-import type { Exercise, LoggedExercise, LoggedSet, UserProfile, WorkoutLog } from '../db/types.ts';
+import type { Exercise, ISODate, LoggedExercise, LoggedSet, UserProfile, WorkoutLog } from '../db/types.ts';
+import { addDays } from '../utils/dates.ts';
 
 // Set and session math (TRAINING_RULES.md sections 3 and 4). Weights are always kg.
 
@@ -141,9 +142,73 @@ export function calculateSessionCnsLoad(
 
 export type CnsTier = 'light' | 'moderate' | 'heavy';
 
-/** Starting thresholds for one session. Task 1.7 may tune them against weekly load. */
+/**
+ * CNS points have no physical unit. One point is one working set of the easiest exercise (`cnsCost` 1)
+ * at RPE 7 to 8.5, so a set of squats (`cnsCost` 5) at RPE 9 is 5 × 1.3 = 6.5 points.
+ *
+ * Session limits, calibrated on the seeded library:
+ * - 24 sets of curls and pushdowns at RPE 8 are 24 points: light. The first limits (20 and 40) called that moderate.
+ * - Bench 4, incline 3, overhead press 3, raises 4 and pushdowns 3 at RPE 8 are 41: moderate.
+ * - Squat 5 at RPE 9, then RDL 4, leg press 4, leg curl 3 and calves 3 at RPE 8 are 58.5: heavy.
+ */
+export const SESSION_CNS_LIMITS = { moderate: 30, heavy: 50 } as const;
+
 export function cnsTier(score: number): CnsTier {
-  return score < 20 ? 'light' : score <= 40 ? 'moderate' : 'heavy';
+  if (score >= SESSION_CNS_LIMITS.heavy) return 'heavy';
+  return score >= SESSION_CNS_LIMITS.moderate ? 'moderate' : 'light';
+}
+
+export type WeeklyCnsTier = 'light' | 'moderate' | 'high' | 'deload';
+
+/**
+ * Limits for the sum of seven days. Three moderate sessions start at 90, four heavy ones make about 200,
+ * and five or more heavy ones pass 270.
+ */
+export const WEEKLY_CNS_LIMITS = { moderate: 90, high: 180, deload: 270 } as const;
+
+/** Two heavy sessions inside two days are a high load even in an otherwise quiet week. */
+export const TWO_DAY_CNS_LIMIT = 2 * SESSION_CNS_LIMITS.heavy;
+
+export function weeklyCnsTier(weekScore: number, recentTwoDaysScore = 0): WeeklyCnsTier {
+  if (weekScore >= WEEKLY_CNS_LIMITS.deload) return 'deload';
+  if (weekScore >= WEEKLY_CNS_LIMITS.high || recentTwoDaysScore >= TWO_DAY_CNS_LIMIT) return 'high';
+  return weekScore >= WEEKLY_CNS_LIMITS.moderate ? 'moderate' : 'light';
+}
+
+/** Load of a finished session: the number saved with it, so every screen shows the same one. */
+export const logCnsLoad = (
+  log: Pick<WorkoutLog, 'cnsLoadScore' | 'exercises'>,
+  exerciseMap: ReadonlyMap<string, Pick<Exercise, 'cnsCost'>>,
+): number => log.cnsLoadScore ?? calculateSessionCnsLoad(log.exercises, exerciseMap);
+
+export interface RollingCns {
+  /** Seven days up to and including `endDate`. */
+  score: number;
+  tier: WeeklyCnsTier;
+  /** Hardest two days in a row among the last three. In the morning, today is still empty. */
+  recentTwoDays: number;
+  /** The hardest two days in a row. */
+  peakTwoDays: number;
+  /** Oldest first, always seven. */
+  days: { date: ISODate; score: number }[];
+}
+
+export function rollingCns(
+  logs: readonly WorkoutLog[],
+  exerciseMap: ReadonlyMap<string, Pick<Exercise, 'cnsCost'>>,
+  endDate: ISODate,
+): RollingCns {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(endDate, i - 6);
+    const score = logs
+      .filter((log) => log.endedAt !== undefined && log.date === date)
+      .reduce((sum, log) => sum + logCnsLoad(log, exerciseMap), 0);
+    return { date, score: round(score, 1) };
+  });
+  const score = round(days.reduce((sum, day) => sum + day.score, 0), 1);
+  const pairs = days.slice(1).map((day, i) => round(day.score + days[i]!.score, 1));
+  const recentTwoDays = Math.max(...pairs.slice(-2));
+  return { score, tier: weeklyCnsTier(score, recentTwoDays), recentTwoDays, peakTwoDays: Math.max(...pairs), days };
 }
 
 export interface SessionTotals {

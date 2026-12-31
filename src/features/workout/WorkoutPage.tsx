@@ -12,6 +12,7 @@ import { formatDateTime, formatDay } from '../../utils/dates.ts';
 import { LibraryLinkCard } from '../exercises/components/LibraryLinkCard.tsx';
 import { StretchesLinkCard } from '../stretches/StretchesLinkCard.tsx';
 import { TweaksLinkCard } from '../tweaks/components/TweaksLinkCard.tsx';
+import { WeekLoadCard } from '../volume/WeekLoadCard.tsx';
 import { LogSheet } from './components/LogSheet.tsx';
 import { CnsBadge } from './components/SessionStats.tsx';
 import { durationText } from './format.ts';
@@ -105,6 +106,7 @@ export function WorkoutPage() {
           </div>
         )}
 
+        <WeekLoadCard />
         <LibraryLinkCard>تكنيك وزوايا وبدايل لكل تمرينة، وضيف تمارينك من أي فيديو عجبك.</LibraryLinkCard>
         <TweaksLinkCard />
         <StretchesLinkCard />

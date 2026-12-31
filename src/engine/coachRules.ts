@@ -12,7 +12,7 @@ import { addDays, weekdayOf } from '../utils/dates.ts';
 import { fromKg, toKg, type WeightUnit } from '../utils/numbers.ts';
 import { computeAttendanceStats } from './attendance.ts';
 import type { SwapRequest } from './swapEngine.ts';
-import { cnsTier, sessionTotals, topE1RM, type CnsTier } from './workoutMath.ts';
+import { cnsTier, sessionTotals, topE1RM, type CnsTier, type WeeklyCnsTier } from './workoutMath.ts';
 
 export { computeAttendanceStats } from './attendance.ts';
 
@@ -32,7 +32,7 @@ export interface BriefingInput {
   profile?: BriefingProfile | undefined;
   /** Any range and order. Rules look at the last 14 days, the streak as far back as it goes. */
   attendance: readonly AttendanceEntry[];
-  /** From the fatigue engine, once workouts are logged. */
+  /** Load of the last seven days, once workouts are logged. */
   recentCnsLevel?: 'low' | 'moderate' | 'high' | undefined;
   /** From the active program, such as "Lower A". */
   activeProgramLabel?: string | undefined;
@@ -72,7 +72,7 @@ const markRest = (labelAr: string, date: ISODate): CoachActionChip => ({
 const isLowDay = ({ sleepScore = 5, energyScore = 5 }: AttendanceEntry) => sleepScore <= 2 || energyScore <= 2;
 
 /** Two or more days of poor sleep or energy among the last five. */
-function needsDeload(attendance: readonly AttendanceEntry[], todayDate: ISODate): boolean {
+export function needsDeload(attendance: readonly AttendanceEntry[], todayDate: ISODate): boolean {
   const from = addDays(todayDate, 1 - DELOAD_WINDOW_DAYS);
   const lowDays = attendance.filter((entry) => entry.date >= from && entry.date <= todayDate && isLowDay(entry));
   return lowDays.length >= DELOAD_LOW_DAYS;
@@ -172,6 +172,26 @@ function recoveryLine(status: RecoveryStatus, trained: boolean, say: Say): strin
   }
 }
 
+/** Only a hard week is worth a line, and it never asks for a rest that is already happening. */
+function weekLoadLine(status: AttendanceEntry['status'] | undefined, isTrainingDay: boolean, say: Say): string {
+  if (status === 'trained') {
+    return say(
+      'حمل آخر 7 أيام عالي على جهازك العصبي. خلي الجاية أخف.',
+      'الحمل العصبي لآخر 7 أيام عالي. خفف الجاية.',
+    );
+  }
+  if (status !== undefined || !isTrainingDay) {
+    return say(
+      'حمل آخر 7 أيام عالي على جهازك العصبي، فالراحة دي جاية في وقتها.',
+      'الحمل العصبي لآخر 7 أيام عالي. الراحة مناسبة.',
+    );
+  }
+  return say(
+    'حمل آخر 7 أيام عالي على جهازك العصبي. خلي النهارده أخف أو مسنود.',
+    'الحمل العصبي لآخر 7 أيام عالي. خفف النهارده أو العب مسنود.',
+  );
+}
+
 function warmupNote(profile: BriefingProfile | undefined, say: Say): string {
   const later = 'وزرار «تسخين» جوه التمرينة بيحسبلك التدرّج.';
   const { goalMix, addons = [] } = profile ?? {};
@@ -264,6 +284,14 @@ export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
     }
   }
 
+  // With a deload hint, the load joins that note instead of nagging twice.
+  if (recentCnsLevel === 'high' && !deloadSuggested) {
+    const line = weekLoadLine(today?.status, isTrainingDay, say);
+    // On an open day it takes the place of the reminder to check in: the form right below asks the same,
+    // and has to stay near the top of a small screen.
+    bodyLinesAr = today ? [line, ...bodyLinesAr] : [...bodyLinesAr.slice(0, -2), line, ...bodyLinesAr.slice(-1)];
+  }
+
   return {
     greetingAr: say(`أهلاً يا ${name}!`, `أهلاً ${name}.`),
     headlineAr,
@@ -272,10 +300,16 @@ export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
     warmupFocusNoteAr: warmupNote(profile, say),
     deloadSuggested,
     ...(deloadSuggested && {
-      deloadNoteAr: say(
-        'نومك أو طاقتك واطيين بقالهم كام يوم. قلل مجموعاتك من 30 لـ 40% الأسبوع ده، أو خد يوم راحة. دي خطوة ذكية مش تراجع.',
-        'نوم أو طاقة واطيين في يومين أو أكتر. Deload مقترح: قلل المجموعات من 30 لـ 40% الأسبوع ده، أو يوم راحة.',
-      ),
+      deloadNoteAr:
+        recentCnsLevel === 'high'
+          ? say(
+              'حمل آخر 7 أيام عالي، ونومك أو طاقتك واطيين. قلل مجموعاتك من 30 لـ 40% الأسبوع ده، أو خد يوم راحة. خطوة ذكية مش تراجع.',
+              'حمل عصبي عالي مع نوم أو طاقة واطيين. Deload مقترح: قلل المجموعات من 30 لـ 40% الأسبوع ده، أو يوم راحة.',
+            )
+          : say(
+              'نومك أو طاقتك واطيين بقالهم كام يوم. قلل مجموعاتك من 30 لـ 40% الأسبوع ده، أو خد يوم راحة. دي خطوة ذكية مش تراجع.',
+              'نوم أو طاقة واطيين في يومين أو أكتر. Deload مقترح: قلل المجموعات من 30 لـ 40% الأسبوع ده، أو يوم راحة.',
+            ),
     }),
     actions,
   };
@@ -467,6 +501,13 @@ export function setsLabel(count: number): string {
 }
 
 export const CNS_TIER_LABELS: Record<CnsTier, string> = { light: 'خفيف', moderate: 'متوسط', heavy: 'تقيل' };
+
+export const WEEKLY_CNS_LABELS: Record<WeeklyCnsTier, string> = {
+  light: 'خفيف',
+  moderate: 'متوسط',
+  high: 'عالي',
+  deload: 'محتاج تخفيف',
+};
 
 export interface DebriefContext {
   tone?: UserProfile['preferredTone'] | undefined;
