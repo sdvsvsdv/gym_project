@@ -358,7 +358,9 @@ export interface EquipmentGuide {
   howToWearStepsAr: string[];
   sizingTipsAr: string[];
   commonMistakesAr: string[];
-  svgTemplateId?: string;
+  whenNotToUseAr?: string[];
+  variantsAr?: { nameAr: string; noteAr: string }[]; // Kinds to choose from, e.g. lever / prong belts
+  svgTemplateId?: string;      // "belt_placement" shows the per-lift belt diagrams
 }
 
 export interface StretchRoutine {
@@ -378,7 +380,7 @@ export interface StretchRoutine {
 
 - `durationOrReps` is read by `parseDose` (`src/engine/routineSteps.ts`): `N ثانية` / `دقيقتين` runs a timer, `لكل جنب` splits it into right and left, `× N` repeats it, anything else counts as reps.
 - Empty `splitTags` marks a short mobility snack: listed on `/stretches`, never matched to a session.
-- Built-in rows are lazy-seeded from `src/db/seedStretchRoutines.ts`; their ids are in `src/db/builtInRoutineIds.ts`.
+- Built-in rows are lazy-seeded from `src/db/seedStretchRoutines.ts` and `src/db/seedEquipmentGuides.ts`; their ids are in `src/db/builtInRoutineIds.ts` and `src/db/builtInGuideIds.ts`.
 
 ### 2.11 `coachMessages`, `aiCache` & `settings`
 ```ts

@@ -51,4 +51,4 @@ export function toWords(input: string): string[] {
 
 /** Keeps numbers and English inside Arabic text in their own order, so `3×5` never reads as `5×3`. */
 export const isolateLatin = (text: string) =>
-  text.replace(/[-\u200e]*[A-Za-z0-9](?:[A-Za-z0-9 ×–/.:+%·-]*[A-Za-z0-9+%])?/g, '\u2066$&\u2069');
+  text.replace(/[-\u200e]*[A-Za-z0-9](?:[A-Za-z0-9 ×–/.:+%·-]*[A-Za-z0-9+%])?°?/g, '\u2066$&\u2069');

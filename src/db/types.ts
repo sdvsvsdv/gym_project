@@ -324,7 +324,10 @@ export interface EquipmentGuide {
   howToWearStepsAr: string[];
   sizingTipsAr: string[];
   commonMistakesAr: string[];
-  svgTemplateId?: string;
+  whenNotToUseAr?: string[];
+  /** Kinds to choose from, such as lever and prong belts. */
+  variantsAr?: { nameAr: string; noteAr: string }[];
+  svgTemplateId?: string;    // "belt_placement" shows the per-lift belt diagrams
 }
 
 export interface StretchRoutine {

@@ -5,6 +5,10 @@ export type GoalMix = Record<Discipline, number>;
 /** Fixed order. It also breaks rounding ties, so the same input always gives the same mix. */
 export const DISCIPLINES: readonly Discipline[] = ['powerlifting', 'bodybuilding', 'crossfit', 'hybrid'];
 
+/** The largest share. Ties keep the fixed order. */
+export const mainDiscipline = (mix: GoalMix): Discipline =>
+  DISCIPLINES.reduce((best, key) => (mix[key] > mix[best] ? key : best));
+
 /** Slider step. Every share stays a multiple of it. */
 export const MIX_STEP = 5;
 

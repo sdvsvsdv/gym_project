@@ -7,9 +7,13 @@ import { AppShell } from './AppShell.tsx';
 import {
   ACTIVE_WORKOUT_PATH,
   EDIT_PROFILE_PATH,
+  EQUIPMENT_PATH,
   EXERCISES_PATH,
+  GUIDES_PATH,
+  MINOR_MUSCLES_PATH,
   NEW_EXERCISE_PATH,
   NEW_PROGRAM_PATH,
+  PAIN_GUIDE_PATH,
   POWERLIFTING_PATH,
   PROGRAMS_PATH,
   SETTINGS_PATH,
@@ -39,6 +43,15 @@ const StretchesPage = lazy(async () => ({
 }));
 const VolumePage = lazy(async () => ({ default: (await import('../features/volume/VolumePage.tsx')).VolumePage }));
 const GuidesPage = lazy(async () => ({ default: (await import('../features/guides/GuidesPage.tsx')).GuidesPage }));
+const EquipmentPage = lazy(async () => ({
+  default: (await import('../features/guides/EquipmentPage.tsx')).EquipmentPage,
+}));
+const MinorMusclesPage = lazy(async () => ({
+  default: (await import('../features/guides/MinorMusclesPage.tsx')).MinorMusclesPage,
+}));
+const PainGuidePage = lazy(async () => ({
+  default: (await import('../features/guides/PainGuidePage.tsx')).PainGuidePage,
+}));
 const NutritionPage = lazy(async () => ({
   default: (await import('../features/nutrition/NutritionPage.tsx')).NutritionPage,
 }));
@@ -81,7 +94,10 @@ export function App() {
           <Route path={PROGRAMS_PATH} element={<ProgramsPage />} />
           <Route path={POWERLIFTING_PATH} element={<PowerliftingPage />} />
           <Route path="/nutrition" element={<NutritionPage />} />
-          <Route path="/guides" element={<GuidesPage />} />
+          <Route path={GUIDES_PATH} element={<GuidesPage />} />
+          <Route path={EQUIPMENT_PATH} element={<EquipmentPage />} />
+          <Route path={MINOR_MUSCLES_PATH} element={<MinorMusclesPage />} />
+          <Route path={PAIN_GUIDE_PATH} element={<PainGuidePage />} />
           <Route path={EXERCISES_PATH} element={<ExerciseLibraryPage />} />
           <Route path={`${EXERCISES_PATH}/:id`} element={<ExerciseDetailPage />} />
           <Route path={TWEAKS_PATH} element={<TweaksPage />} />

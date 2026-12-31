@@ -115,7 +115,7 @@ $$\text{e1RM} = \begin{cases} W & \text{if } R = 1 \\ W \times (1 + R / 30) & \t
 |---|---|---|---|
 | **Squat** | Around the navel, level | Snug: about one finger fits | Big breath down and 360° into the belt, hold through the rep. |
 | **Deadlift** | Often slightly higher, or tilted up in front, so it does not dig into ribs/hips at the start | Often one hole looser than squat | Brace before gripping or at the top, re-brace every rep. |
-| **Bench Press** | Optional; must not block the arch | Looser | Mostly a cue for trunk tightness and leg drive, smallest benefit of the three. |
+| **Bench Press** | Optional; slightly above the navel, must not block the arch | Looser | Mostly a cue for trunk tightness and leg drive, smallest benefit of the three. |
 
 ---
 

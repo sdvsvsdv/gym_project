@@ -23,6 +23,7 @@ import type {
   CoachActionChip,
   CoachActionType,
   Discipline,
+  EquipmentGuide,
   EquipmentTag,
   EvidenceGrade,
   Exercise,
@@ -71,6 +72,7 @@ const painArea = oneOf<PainArea>({
 const evidenceGrade = oneOf<EvidenceGrade>({
   strong: true, moderate: true, weak: true, myth: true, safety_caution: true,
 });
+type GuideVariant = NonNullable<EquipmentGuide['variantsAr']>[number];
 const provider = oneOf<AIProviderId>({ gemini: true, groq: true, workers_ai: true, openrouter: true });
 const score5 = oneOfNumbers<1 | 2 | 3 | 4 | 5>({ 1: true, 2: true, 3: true, 4: true, 5: true });
 const bodyFeel = oneOf({ short: true, avg: true, long: true });
@@ -354,6 +356,8 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
     howToWearStepsAr: texts,
     sizingTipsAr: texts,
     commonMistakesAr: texts,
+    whenNotToUseAr: optional(texts),
+    variantsAr: optional(list(object<GuideVariant>({ nameAr: text, noteAr: text }))),
     svgTemplateId: optional(text),
   }),
   stretchRoutines: object({

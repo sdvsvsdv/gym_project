@@ -60,7 +60,7 @@
   - **Program commitment window** (`commitmentWeeks`, e.g., 12–16 weeks / 3–4 months) agreed with the user up front; tracks progress and does not suggest a switch before it ends (pain/red flags excepted).
   - **Sticking-Point Variation Selector:** user picks where lift stalls (e.g., Squat bottom/hole vs mid-way; Bench off chest vs lockout; Deadlift floor vs knee) → recommends pause/tempo/pin/deficit/board variations and integrates them into the block.
   - Screens in `src/features/programs/powerlifting/`: `/programs/powerlifting` (systems, calculator, sticking points) and `/programs/powerlifting/:systemId`. The commitment card, its `اليوم` hint and the switch prompt live in `src/features/programs/`.
-- [ ] **2.3 Guides Hub (`الأدلة`):**
+- [x] **2.3 Guides Hub (`الأدلة`):**
   - **Equipment Guide:** Lifting belt sizing + **per-lift placement, tightness & bracing differences for Squat vs Bench vs Deadlift** (SVG diagram for each), lifting straps (lasso/figure-8/sizing), wrist wraps, knee sleeves, chalk, shoes (flats vs lifters) — interactive checklists + SVG diagrams.
   - **Discipline Minor Muscles Checklist:** Neck, tibialis anterior, soleus, rotator cuff, rear delts, adductors, forearms/grip, obliques/TVA, spinal erectors — mapped to user's selected goal mix.
   - **Common Pain Triage & Relief Guide:** Shoulder, traps/neck, elbow, lower back, knee, wrist, hip. Strictly separates **Red Flags (STOP)** from mild tightness; provides safe between-set tweaks, warm-up fixes, swap links, and long-term prehab strengthening.
