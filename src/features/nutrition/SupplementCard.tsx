@@ -2,8 +2,20 @@ import { Check, ChevronDown, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { SupplementItem, UserProfile } from '../../db/types.ts';
 import type { SupplementRoi } from '../../engine/nutritionEngine.ts';
+import { SLOT_LABELS, timingOf } from '../../engine/supplementSchedule.ts';
 import { isolateLatin } from '../../utils/text.ts';
-import { amount, CURRENCY_LABELS, evidenceLabel, goalNote, money, VERDICT_LABELS, VERDICT_STYLES } from './labels.ts';
+import {
+  amount,
+  CURRENCY_LABELS,
+  evidenceLabel,
+  FOOD_LABELS,
+  goalNote,
+  marketHint,
+  money,
+  priceBadge,
+  VERDICT_LABELS,
+  VERDICT_STYLES,
+} from './labels.ts';
 import { Badge, OUTLINE_BUTTON } from './parts.tsx';
 
 interface SupplementCardProps {
@@ -26,6 +38,9 @@ function Detail({ label, children }: { label: string; children: string }) {
 export function SupplementCard({ item, roi, currency, onToggleStack, onEdit }: SupplementCardProps) {
   const [open, setOpen] = useState(false);
   const inStack = item.isActiveInStack;
+  const badge = priceBadge(item);
+  const hint = marketHint(item);
+  const { slot, foodRule } = timingOf(item);
   return (
     <li
       data-supplement={item.id}
@@ -49,11 +64,21 @@ export function SupplementCard({ item, roi, currency, onToggleStack, onEdit }: S
         ) : (
           <>
             <span className="font-bold tabular-nums">{money(roi.monthlyCost, currency)}</span> في الشهر
-            {item.isPriceEstimate && <span className="text-ink-muted"> (تقديري)</span>}
           </>
         )}
         <span className="text-ink-muted"> · {isolateLatin(goalNote(roi))}</span>
       </p>
+      {badge && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-ink-muted" data-price-source={badge.label}>
+          <Badge className={badge.style}>{badge.label}</Badge>
+          {item.marketPriceNoteAr && isolateLatin(item.marketPriceNoteAr)}
+        </p>
+      )}
+      {hint && (
+        <p className="mt-1 text-sm leading-relaxed text-ink-muted" data-market-hint>
+          {hint}
+        </p>
+      )}
       {item.reasonAr && <p className="mt-1 leading-relaxed">{isolateLatin(item.reasonAr)}</p>}
 
       <button
@@ -68,6 +93,7 @@ export function SupplementCard({ item, roi, currency, onToggleStack, onEdit }: S
       {open && (
         <dl className="mb-3 space-y-2.5">
           {item.doseText && <Detail label="الجرعة">{item.doseText}</Detail>}
+          <Detail label="فترة اليوم">{`${SLOT_LABELS[slot]} · ${FOOD_LABELS[foodRule]}`}</Detail>
           {item.timingAr && <Detail label="الميعاد">{item.timingAr}</Detail>}
           {item.caffeineMg && <Detail label="الكافيين في الجرعة">{amount(item.caffeineMg, 'mg')}</Detail>}
           {item.foodFirstAr && <Detail label="البديل من الأكل">{item.foodFirstAr}</Detail>}
@@ -97,7 +123,7 @@ export function SupplementCard({ item, roi, currency, onToggleStack, onEdit }: S
         </button>
         <button type="button" onClick={onEdit} className={OUTLINE_BUTTON}>
           <Pencil aria-hidden className="size-4 shrink-0" />
-          تعديل السعر والجرعة
+          السعر والميعاد
         </button>
       </div>
     </li>

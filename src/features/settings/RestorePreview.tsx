@@ -1,6 +1,6 @@
 import { TriangleAlert } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { hasApiKey, type Backup, type TableCounts } from '../../db/backup.ts';
+import { hasSecrets, type Backup, type TableCounts } from '../../db/backup.ts';
 import { TABLE_NAMES } from '../../db/database.ts';
 import { TABLE_LABELS } from '../../db/tableLabels.ts';
 import { formatDateTime } from '../../utils/dates.ts';
@@ -43,9 +43,9 @@ export function RestorePreview({ backup, currentCounts, busy, onConfirm, onCance
           الاسترجاع هيمسح البيانات اللي على الجهاز ويحط بيانات النسخة مكانها.
         </p>
         <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-          {hasApiKey(backup)
-            ? 'النسخة فيها مفتاح API، وهيحل محل المفتاح اللي على الجهاز.'
-            : 'النسخة مفيهاش مفتاح API. لو عندك مفتاح على الجهاز هيفضل زي ما هو.'}
+          {hasSecrets(backup)
+            ? 'النسخة فيها مفاتيح اتصال أو دعوة، وهتحل محل اللي على الجهاز.'
+            : 'النسخة مفيهاش مفاتيح اتصال أو دعوة. لو عندك مفاتيح على الجهاز هتفضل زي ما هي.'}
         </p>
 
         <table className="mt-3 w-full text-sm tabular-nums">

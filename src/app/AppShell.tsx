@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { CoachFab } from '../features/coach/CoachFab.tsx';
 import { useDockVisible, WorkoutDock } from '../features/workout/components/WorkoutDock.tsx';
@@ -7,6 +7,14 @@ import { BottomNav } from './BottomNav.tsx';
 import { ACTIVE_WORKOUT_PATH, screenTitle } from './navigation.ts';
 import { ScreenBoundary } from './ScreenBoundary.tsx';
 import { UpdateToast } from './UpdateToast.tsx';
+
+// Draws nothing: without it the app only loses its optional notifications.
+const SupplementNotifier = lazy(() =>
+  import('../features/nutrition/SupplementNotifier.tsx').then(
+    ({ SupplementNotifier: Notifier }) => ({ default: Notifier }),
+    () => ({ default: () => null }),
+  ),
+);
 
 /** Scroll offset of each visited history entry. Lives outside React to survive full-screen forms. */
 const scrollPositions = new Map<string, number>();
@@ -52,6 +60,9 @@ export function AppShell() {
       {pathname !== ACTIVE_WORKOUT_PATH && <CoachFab />}
       <WorkoutDock />
       <BottomNav />
+      <Suspense fallback={null}>
+        <SupplementNotifier />
+      </Suspense>
     </div>
   );
 }

@@ -292,6 +292,18 @@ export interface AttendanceEntry {
 
 ### 2.7 `supplements` & `supplementLogs`
 ```ts
+export type SupplementSlot =
+  | 'morning_fasted' | 'with_breakfast' | 'midday' | 'pre_workout' | 'post_workout' | 'before_bed';
+
+export type FoodRule = 'with_food' | 'with_fat' | 'empty_stomach' | 'any';
+
+export interface MarketQuote {
+  packPrice: number;
+  packServings: number;
+  currency: 'EGP' | 'USD';
+  updatedAt: ISODate;
+}
+
 export interface SupplementItem {
   id: string;
   nameEn: string;
@@ -305,7 +317,7 @@ export interface SupplementItem {
   roiVerdict: 'essential' | 'useful' | 'situational' | 'skip';
   reasonAr: string;            // Why the user wants it
   isActiveInStack: boolean;    // Reminder active if true
-  reminderTime?: string;       // "HH:MM"
+  reminderTime?: string;       // "HH:MM". Replaced by `customTime`, still read when that is missing
   notesAr?: string;
   packPrice?: number;          // Price of one pack. Missing: not priced yet
   packServings?: number;       // Doses in one pack
@@ -318,6 +330,14 @@ export interface SupplementItem {
   foodFirstAr?: string;        // Everyday food that does the same job
   cautionAr?: string;
   isCustom?: boolean;
+  scheduleSlot?: SupplementSlot; // Part of the day. This and the next three fall back to `supplementSchedule.ts` when missing
+  customTime?: string;         // "HH:mm", instead of the time of the slot
+  foodRule?: FoodRule;
+  timingTipAr?: string;        // Short reason for the slot
+  priceSource?: 'estimate' | 'market_auto' | 'user'; // `user` is never overwritten. Missing: `estimate` while `isPriceEstimate`, else `user`
+  priceUpdatedAt?: ISODate;    // When `packPrice` last changed
+  marketPriceNoteAr?: string;  // Short note of the price feed, e.g. "متوسط سوق — عبوة اقتصادية"
+  marketQuote?: MarketQuote;   // Latest market price, kept next to a user price to compare with or go back to
 }
 
 export interface SupplementLog {
@@ -330,7 +350,7 @@ export interface SupplementLog {
 }
 ```
 
-- Every field after `notesAr` is optional and none is indexed, so version 1 of the database still holds.
+- Every field after `notesAr` is optional and none is indexed (the schedule, price source and `settings` additions too), so version 1 of the database still holds.
 - Built-in rows are lazy-seeded from `src/db/seedSupplements.ts`; their ids are in `src/db/builtInSupplementIds.ts`. Seeding only adds missing ids, so edited prices, doses and stack choices persist.
 - Unticking a dose deletes its `supplementLogs` row. Deleting a custom supplement deletes its rows too.
 
@@ -449,16 +469,27 @@ export interface WorkoutPrefs {
   skippedTweakKnobs?: Record<string, string[]>; // Exercise id → knob keys the user passed over in the test queue
 }
 
+export interface SupplementSchedulePrefs {
+  slotTimes?: Partial<Record<SupplementSlot, string>>; // "HH:mm". Missing: the default time
+  notificationsEnabled?: boolean;
+  snoozedUntil?: Record<string, ISOTimestamp>; // `${date}_${slotKey}` → when to remind again. Older days are dropped
+  notifiedAt?: Record<string, ISOTimestamp>;   // Same keys: one notification per slot a day
+}
+
 export interface AppSettings {
   id: 'app';
   aiProxyUrl?: string;         // Cloudflare Worker endpoint URL
-  aiInviteToken?: string;      // Shared friend-group header token (NOT an LLM key!)
+  aiInviteToken?: string;      // Shared friend-group header token (NOT an LLM key!). Never exported unless opted in!
   byokProvider?: 'gemini' | 'groq' | 'openrouter';
   byokApiKey?: string;         // Stored strictly in local IndexedDB, never exported unless opted in!
   voiceInputEnabled: boolean;
   darkMode: boolean;
   lastBackupAt?: ISOTimestamp;
   workoutPrefs?: WorkoutPrefs;
+  priceFeedUrl?: string;       // HTTPS JSON feed of market prices (section 5). Missing: not connected yet
+  lastPriceSyncAt?: ISOTimestamp;
+  autoSyncPrices?: boolean;    // Missing: true
+  supplementSchedulePrefs?: SupplementSchedulePrefs;
   schemaVersion: number;
 }
 ```
@@ -543,8 +574,28 @@ Response JSON:
 ## 4. Backup & Friend-Pack Export Format
 
 ### Full Personal Backup (`el-coach-backup-YYYY-MM-DD.json`)
-- Includes `schemaVersion`, `exportedAt`, and all personal Dexie tables **EXCLUDING `settings.byokApiKey` by default** (explicit checkbox required if user wants to include it).
+- Includes `schemaVersion`, `exportedAt`, and all personal Dexie tables **EXCLUDING `settings.byokApiKey` and `settings.aiInviteToken` by default** (one explicit checkbox includes both).
+- A restore without them keeps the local ones, each with its own `byokProvider` / `aiProxyUrl`, so a token is never paired with a server from another file.
 
 ### Friend Pack (`el-coach-pack-<type>-<slug>.json`)
 - `packType`: `'program' | 'exercise' | 'tweaks'`
 - Import merges cleanly by new IDs without wiping user's logs/history.
+
+---
+
+## 5. Market Price Feed (read by the client, served later by `worker/`)
+
+`settings.priceFeedUrl` must be HTTPS. `src/engine/priceSync.ts` checks every entry and drops the bad ones.
+```json
+{
+  "version": 1,
+  "updatedAt": "2026-12-28",
+  "prices": [
+    { "id": "omega_3", "packPrice": 540, "packServings": 30, "currency": "EGP", "noteAr": "متوسط سوق — عبوة اقتصادية" }
+  ]
+}
+```
+- `packPrice` and `packServings` belong together: a price without its pack size is rejected.
+- An entry only applies to a row in the same currency. Nothing is ever converted.
+- Rows with `priceSource: 'user'` keep their price. Only `marketQuote` is refreshed, for the comparison line.
+- Asked for at most once every 7 days, when `/nutrition` opens, or by hand. A failed try changes nothing.

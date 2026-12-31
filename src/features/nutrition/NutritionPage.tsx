@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChoiceChip } from '../../components/ChoiceChip.tsx';
 import { Toast, type Notice } from '../../components/Toast.tsx';
@@ -17,6 +17,8 @@ import { BudgetTab } from './BudgetTab.tsx';
 import { IntakeTab } from './IntakeTab.tsx';
 import { DEFAULT_BEDTIME, nutritionProfile, useNutrition } from './nutritionStore.ts';
 import { useNow, type Run } from './parts.tsx';
+import { syncPricesIfDue } from './priceSyncStore.ts';
+import { useAppSettings } from './scheduleStore.ts';
 import { StackTab } from './StackTab.tsx';
 import { SummaryStrip } from './SummaryStrip.tsx';
 
@@ -33,12 +35,18 @@ export function NutritionPage() {
   const now = useNow();
   const { status: profileStatus, profile } = useProfile();
   const data = useNutrition(today);
+  const settings = useAppSettings();
   // In the address, so a reload or a trip to the profile comes back to the same tab.
   const [params, setParams] = useSearchParams();
   const [notice, setNotice] = useState<Notice | null>(null);
   const closeNotice = useCallback(() => setNotice(null), []);
 
-  if (!data || profileStatus === 'loading') return null; // A few milliseconds; zeros would flash.
+  const isReady = data?.status === 'ready';
+  useEffect(() => {
+    if (isReady) void syncPricesIfDue();
+  }, [isReady]);
+
+  if (!data || !settings || profileStatus === 'loading') return null; // A few milliseconds; zeros would flash.
 
   const tab = TABS.find(({ id }) => id === params.get('tab'))?.id ?? 'doses';
   const openTab = (id: TabId) => setParams(id === 'doses' ? {} : { tab: id }, { replace: true });
@@ -93,8 +101,10 @@ export function NutritionPage() {
 
         {tab === 'doses' && (
           <StackTab
-            today={today}
+            now={now}
             bedtimeHour={bedtimeHour}
+            prefs={settings.supplementSchedulePrefs ?? {}}
+            nickname={profile?.nickname}
             stack={stack.ranked.map(({ item }) => item).filter((item) => item.isActiveInStack)}
             logs={data.supplementLogs}
             caffeine={entries}
@@ -102,7 +112,7 @@ export function NutritionPage() {
             onOpenCatalog={() => openTab('budget')}
           />
         )}
-        {tab === 'budget' && <BudgetTab stack={stack} profile={scoring} run={run} />}
+        {tab === 'budget' && <BudgetTab stack={stack} profile={scoring} settings={settings} now={now} run={run} />}
         {tab === 'intake' && (
           <IntakeTab
             today={today}

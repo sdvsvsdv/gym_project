@@ -1,7 +1,10 @@
 import { DISCIPLINE_LABELS, WEEKDAYS } from '../../config/profileOptions.ts';
-import type { EvidenceGrade, ISODate, SupplementItem, UserProfile } from '../../db/types.ts';
+import type { EvidenceGrade, FoodRule, ISODate, SupplementItem, UserProfile } from '../../db/types.ts';
 import type { CaffeineTiming, IntakeGroup, RoiVerdict, SupplementRoi } from '../../engine/nutritionEngine.ts';
-import { addDays, weekdayOf } from '../../utils/dates.ts';
+import { priceSourceOf } from '../../engine/priceSync.ts';
+import type { TimingConflict } from '../../engine/supplementSchedule.ts';
+import { addDays, formatDay, weekdayOf } from '../../utils/dates.ts';
+import { isolateLatin } from '../../utils/text.ts';
 
 export const VERDICT_LABELS: Record<RoiVerdict, string> = {
   essential: 'أساسي ويستاهل',
@@ -73,6 +76,17 @@ export function durationLabel(minutes: number): string {
   return halves % 2 ? `${hours} ونص` : hours;
 }
 
+/** To the minute: `ساعتين و15 دقيقة`. */
+export function countdownLabel(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const parts = [
+    ...(hours > 0 ? [counted(hours, 'ساعة', 'ساعتين', 'ساعات')] : []),
+    ...(rest > 0 || hours === 0 ? [counted(rest, 'دقيقة', 'دقيقتين', 'دقايق')] : []),
+  ];
+  return parts.join(' و');
+}
+
 /** `HH:mm` as people say it: `6:30 م`. */
 export function clockLabel(time: string): string {
   const [hours = 0, minutes = 0] = time.split(':').map(Number);
@@ -88,4 +102,60 @@ export function caffeineStatus(timing: CaffeineTiming): string {
 export function dayLabel(date: ISODate, today: ISODate): string {
   if (date === today) return 'النهارده';
   return date === addDays(today, -1) ? 'امبارح' : WEEKDAYS[weekdayOf(date)]!;
+}
+
+// --- Schedule ---
+
+export const FOOD_LABELS: Record<FoodRule, string> = {
+  with_fat: 'مع دهون',
+  with_food: 'مع أكل',
+  empty_stomach: 'على الريق',
+  any: 'أي وقت',
+};
+
+export const CONFLICT_FLAGS: Record<TimingConflict['kind'], string> = {
+  late_caffeine: 'قريب من نومك',
+  mineral_overlap: 'فرّق المعادن',
+  needs_fat: 'محتاج وجبة',
+  zinc_empty_stomach: 'مش على الريق',
+};
+
+/** Practical wording, never a diagnosis. */
+export function conflictText(conflict: TimingConflict, nameOf: (id: string) => string): { title: string; text: string } {
+  const names = conflict.itemIds.map((id) => isolateLatin(nameOf(id))).join(' + ');
+  switch (conflict.kind) {
+    case 'late_caffeine':
+      return {
+        title: `كافيين قريب من نومك: ${names}`,
+        text: `المعاد بعد حد الكافيين (${clockLabel(conflict.cutoff)}، يعني 8 ساعات قبل نومك). قدّمه، أو اتمرن من غيره في اليوم المتأخر.`,
+      };
+    case 'mineral_overlap':
+      return {
+        title: `في نفس الوقت: ${names}`,
+        text: 'المعادن ممكن تنافس بعض في الامتصاص، خصوصاً في الجرعات العالية. الأسهل: الزنك مع أكل الضهر، والماغنسيوم قبل النوم.',
+      };
+    case 'needs_fat':
+      return { title: `على معدة فاضية: ${names}`, text: 'امتصاصه أحسن مع وجبة فيها دهون. انقله مع الفطار أو الغدا.' };
+    case 'zinc_empty_stomach':
+      return { title: `على معدة فاضية: ${names}`, text: 'الزنك على الريق ممكن يقلب المعدة. خده مع أكل.' };
+  }
+}
+
+// --- Prices ---
+
+/** Where the price came from. `undefined` when there is none. */
+export function priceBadge(item: SupplementItem): { label: string; style: string } | undefined {
+  if (item.packPrice === undefined) return undefined;
+  const source = priceSourceOf(item);
+  if (source === 'user') return { label: 'سعرك', style: 'bg-accent/15 text-accent' };
+  if (source === 'estimate') return { label: 'تقدير مبدئي', style: 'bg-surface-raised' };
+  const date = item.priceUpdatedAt ? ` · ${formatDay(item.priceUpdatedAt)}` : '';
+  return { label: `متوسط السوق${date}`, style: 'bg-guide/15 text-guide' };
+}
+
+/** The market price next to the user's own one, when it is known. */
+export function marketHint(item: SupplementItem): string | undefined {
+  if (priceSourceOf(item) !== 'user' || !item.marketQuote) return undefined;
+  const { packPrice, packServings, currency } = item.marketQuote;
+  return `متوسط السوق دلوقتي ${money(packPrice, currency)} لعلبة ${packServings} جرعة`;
 }

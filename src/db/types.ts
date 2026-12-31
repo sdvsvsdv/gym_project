@@ -261,6 +261,18 @@ export interface AttendanceEntry {
 
 // --- supplements & supplementLogs ---
 
+export type SupplementSlot =
+  | 'morning_fasted' | 'with_breakfast' | 'midday' | 'pre_workout' | 'post_workout' | 'before_bed';
+
+export type FoodRule = 'with_food' | 'with_fat' | 'empty_stomach' | 'any';
+
+export interface MarketQuote {
+  packPrice: number;
+  packServings: number;
+  currency: 'EGP' | 'USD';
+  updatedAt: ISODate;
+}
+
 export interface SupplementItem {
   id: string;
   nameEn: string;
@@ -274,7 +286,7 @@ export interface SupplementItem {
   roiVerdict: 'essential' | 'useful' | 'situational' | 'skip';
   reasonAr: string;            // Why the user wants it
   isActiveInStack: boolean;    // Reminder active if true
-  reminderTime?: string;       // "HH:MM"
+  reminderTime?: string;       // "HH:MM". Replaced by `customTime`, still read when that is missing
   notesAr?: string;
   packPrice?: number;          // Price of one pack. Missing: not priced yet
   packServings?: number;       // Doses in one pack
@@ -287,6 +299,14 @@ export interface SupplementItem {
   foodFirstAr?: string;        // Everyday food that does the same job
   cautionAr?: string;
   isCustom?: boolean;
+  scheduleSlot?: SupplementSlot; // Part of the day. This and the next three fall back to `supplementSchedule.ts` when missing
+  customTime?: string;         // "HH:mm", instead of the time of the slot
+  foodRule?: FoodRule;
+  timingTipAr?: string;        // Short reason for the slot
+  priceSource?: 'estimate' | 'market_auto' | 'user'; // `user` is never overwritten. Missing: `estimate` while `isPriceEstimate`, else `user`
+  priceUpdatedAt?: ISODate;    // When `packPrice` last changed
+  marketPriceNoteAr?: string;  // Short note of the price feed, e.g. "متوسط سوق — عبوة اقتصادية"
+  marketQuote?: MarketQuote;   // Latest market price, kept next to a user price to compare with or go back to
 }
 
 export interface SupplementLog {
@@ -407,15 +427,26 @@ export interface WorkoutPrefs {
   skippedTweakKnobs?: Record<string, string[]>; // Exercise id → knob keys the user passed over in the test queue
 }
 
+export interface SupplementSchedulePrefs {
+  slotTimes?: Partial<Record<SupplementSlot, string>>; // "HH:mm". Missing: the default time
+  notificationsEnabled?: boolean;
+  snoozedUntil?: Record<string, ISOTimestamp>; // `${date}_${slotKey}` → when to remind again. Older days are dropped
+  notifiedAt?: Record<string, ISOTimestamp>;   // Same keys: one notification per slot a day
+}
+
 export interface AppSettings {
   id: 'app';
   aiProxyUrl?: string;         // Cloudflare Worker endpoint URL
-  aiInviteToken?: string;      // Shared friend-group header token (NOT an LLM key!)
+  aiInviteToken?: string;      // Shared friend-group header token (NOT an LLM key!). Never exported unless opted in!
   byokProvider?: 'gemini' | 'groq' | 'openrouter';
   byokApiKey?: string;         // Stored strictly in local IndexedDB, never exported unless opted in!
   voiceInputEnabled: boolean;
   darkMode: boolean;
   lastBackupAt?: ISOTimestamp;
   workoutPrefs?: WorkoutPrefs;
+  priceFeedUrl?: string;       // HTTPS JSON feed of market prices (section 5). Missing: not connected yet
+  lastPriceSyncAt?: ISOTimestamp;
+  autoSyncPrices?: boolean;    // Missing: true
+  supplementSchedulePrefs?: SupplementSchedulePrefs;
   schemaVersion: number;
 }

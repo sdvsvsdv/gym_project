@@ -1,4 +1,5 @@
 import { evaluateSupplementROI, monthlyCost } from '../engine/nutritionEngine.ts';
+import { BUILT_IN_TIMING } from '../engine/supplementSchedule.ts';
 import type { Discipline, SupplementItem } from './types.ts';
 
 type Fit = [powerlifting: number, bodybuilding: number, crossfit: number, hybrid: number];
@@ -175,8 +176,13 @@ const NEUTRAL_PROFILE = {
 } as const;
 
 export const SEED_SUPPLEMENTS: readonly SupplementItem[] = CATALOG.map(({ price, fit, ...seed }) => {
+  const timing = BUILT_IN_TIMING[seed.id]!;
   const item: SupplementItem = {
     ...seed,
+    scheduleSlot: timing.slot,
+    foodRule: timing.foodRule,
+    timingTipAr: timing.tipAr,
+    priceSource: 'estimate',
     packPrice: price,
     priceCurrency: 'EGP',
     isPriceEstimate: true,

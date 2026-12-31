@@ -11,10 +11,17 @@ import { CheckInForm } from './components/CheckInForm.tsx';
 import { DaySheet } from './components/DaySheet.tsx';
 import { WeekCard } from './components/WeekCard.tsx';
 
-// An extra: if it cannot load, the screen goes on without it.
+// Extras: if one cannot load, the screen goes on without it.
 const LateCaffeineNote = lazy(() =>
   import('../nutrition/LateCaffeineNote.tsx').then(
     ({ LateCaffeineNote: Note }) => ({ default: Note }),
+    () => ({ default: () => null }),
+  ),
+);
+
+const DueSupplementNote = lazy(() =>
+  import('../nutrition/DueSupplementNote.tsx').then(
+    ({ DueSupplementNote: Note }) => ({ default: Note }),
     () => ({ default: () => null }),
   ),
 );
@@ -36,6 +43,7 @@ export function DashboardPage() {
         <BriefingCard showWarmup={!entry} />
         {status === 'ready' && (
           <Suspense fallback={null}>
+            <DueSupplementNote onNotice={setNotice} />
             <LateCaffeineNote />
           </Suspense>
         )}

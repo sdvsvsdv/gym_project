@@ -27,8 +27,10 @@ import type {
   EquipmentTag,
   EvidenceGrade,
   Exercise,
+  FoodRule,
   LoggedExercise,
   LoggedSet,
+  MarketQuote,
   MovementPattern,
   MuscleGroup,
   MuscleWeight,
@@ -37,6 +39,8 @@ import type {
   ProgramExerciseSlot,
   ProgramSystemId,
   StretchRoutine,
+  SupplementSchedulePrefs,
+  SupplementSlot,
   TweakKnobDef,
   TweakPerfTag,
   UserProfile,
@@ -79,6 +83,10 @@ const bodyFeel = oneOf({ short: true, avg: true, long: true });
 const texts = list(text);
 const currency = oneOf({ EGP: true, USD: true });
 const discipline = oneOf<Discipline>({ powerlifting: true, bodybuilding: true, crossfit: true, hybrid: true });
+
+const supplementSlot = oneOf<SupplementSlot>({
+  morning_fasted: true, with_breakfast: true, midday: true, pre_workout: true, post_workout: true, before_bed: true,
+});
 
 const goalMix = object<Record<Discipline, number>>({
   powerlifting: num, bodybuilding: num, crossfit: num, hybrid: num,
@@ -326,6 +334,16 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
     foodFirstAr: optional(text),
     cautionAr: optional(text),
     isCustom: optional(bool),
+    scheduleSlot: optional(supplementSlot),
+    customTime: optional(text),
+    foodRule: optional(oneOf<FoodRule>({ with_food: true, with_fat: true, empty_stomach: true, any: true })),
+    timingTipAr: optional(text),
+    priceSource: optional(oneOf({ estimate: true, market_auto: true, user: true })),
+    priceUpdatedAt: optional(day),
+    marketPriceNoteAr: optional(text),
+    marketQuote: optional(
+      object<MarketQuote>({ packPrice: num, packServings: num, currency, updatedAt: day }),
+    ),
   }),
   supplementLogs: object({
     id: key,
@@ -433,6 +451,17 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
         effortScale: oneOf({ rpe: true, rir: true }),
         preferredSwaps: optional(record(text, text)),
         skippedTweakKnobs: optional(record(text, texts)),
+      }),
+    ),
+    priceFeedUrl: optional(text),
+    lastPriceSyncAt: optional(timestamp),
+    autoSyncPrices: optional(bool),
+    supplementSchedulePrefs: optional(
+      object<SupplementSchedulePrefs>({
+        slotTimes: optional(record(supplementSlot, text)),
+        notificationsEnabled: optional(bool),
+        snoozedUntil: optional(record(text, timestamp)),
+        notifiedAt: optional(record(text, timestamp)),
       }),
     ),
     schemaVersion: num,

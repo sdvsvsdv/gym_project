@@ -41,6 +41,8 @@ It is **NOT** a cold static tracker ("fill form → get number"). It MUST feel l
 │   │   ├── warmupEngine.ts   # Warm-up ramp, plates, day focus & routine matching
 │   │   ├── coachRules.ts     # Offline rule-based Egyptian Arabic assistant
 │   │   ├── nutritionEngine.ts # Supplement ROI, caffeine cutoff, hidden intake & adherence math (lazy)
+│   │   ├── supplementSchedule.ts # Daily slots, due window, spacing cautions, .ics (lazy)
+│   │   ├── priceSync.ts      # Weekly market prices, never over a user price (lazy)
 │   │   └── formCheck/        # Phase 3: MediaPipe angle math & phase state machine
 │   ├── features/             # Vertical feature slices (ui + hooks per domain)
 │   │   ├── dashboard/        # Daily briefing, attendance check-in, quick nudges

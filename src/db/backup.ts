@@ -27,23 +27,25 @@ export async function countRows(): Promise<TableCounts> {
 
 // --- Export ---
 
-export async function createBackup({ includeApiKey = false } = {}): Promise<Backup> {
+/** `includeSecrets` adds the personal API key and the invite token. */
+export async function createBackup({ includeSecrets = false } = {}): Promise<Backup> {
   const exportedAt = new Date().toISOString();
   // One transaction, so the file is a single consistent moment.
   const rows = await db.transaction('r', db.tables, () =>
     Promise.all(TABLE_NAMES.map((name) => db.table(name).toArray())),
   );
   const tables = Object.fromEntries(TABLE_NAMES.map((name, i) => [name, rows[i]])) as Backup['tables'];
-  tables.settings = tables.settings.map(({ byokApiKey, ...rest }) => ({
+  tables.settings = tables.settings.map(({ byokApiKey, aiInviteToken, ...rest }) => ({
     ...rest,
-    ...(includeApiKey && byokApiKey ? { byokApiKey } : {}),
+    ...(includeSecrets && byokApiKey ? { byokApiKey } : {}),
+    ...(includeSecrets && aiInviteToken ? { aiInviteToken } : {}),
     lastBackupAt: exportedAt,
   }));
   return { app: APP_ID, schemaVersion: SCHEMA_VERSION, exportedAt, tables };
 }
 
 /** Downloads a backup file and records when it was made. */
-export async function exportBackup(options?: { includeApiKey?: boolean }): Promise<void> {
+export async function exportBackup(options?: { includeSecrets?: boolean }): Promise<void> {
   const backup = await createBackup(options);
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(backup)], { type: 'application/json' }),
@@ -119,8 +121,9 @@ export function parseBackup(json: string): Backup {
   };
 }
 
-export function hasApiKey(backup: Backup): boolean {
-  return Boolean(backup.tables.settings[0]?.byokApiKey);
+export function hasSecrets(backup: Backup): boolean {
+  const settings = backup.tables.settings[0];
+  return Boolean(settings?.byokApiKey || settings?.aiInviteToken);
 }
 
 function mergeSettings(incoming: AppSettings | undefined, local: AppSettings | undefined): AppSettings {
@@ -129,6 +132,11 @@ function mergeSettings(incoming: AppSettings | undefined, local: AppSettings | u
     // A key only works with its own provider, so the two are kept together.
     merged.byokApiKey = local.byokApiKey;
     merged.byokProvider = local.byokProvider;
+  }
+  if (!merged.aiInviteToken && local?.aiInviteToken) {
+    // Same here: the token must never be sent to a server that came from someone else's file.
+    merged.aiInviteToken = local.aiInviteToken;
+    merged.aiProxyUrl = local.aiProxyUrl;
   }
   return merged;
 }

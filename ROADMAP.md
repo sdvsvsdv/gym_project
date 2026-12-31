@@ -68,6 +68,7 @@
   - **Supplements Stack:** Daily schedule + reminder checklist, dosing/timing notes, **Budget & Need ROI Evaluator** (scores supplements as Essential / Useful / Situational / Skip based on user goal, diet gaps, and monthly budget in EGP/USD).
   - **Hidden Intake Tracker ("الفتات"):** Ultra-fast 2-tap logger for energy drinks, sauces (mayo, ranch, ketchup), cheese slices, added sugar, iced coffee/creamer. Tracks cumulative **weekly hidden kcal, sugar (g), and caffeine (mg)** + sleep cutoff warning (no heavy caffeine within 8 hours of bedtime).
   - Pure engine `nutritionEngine.ts`; built-in catalog `src/db/seedSupplements.ts` (lazy). Screens in `src/features/nutrition/`: `/nutrition` with tabs `جرعاتي`, `الميزانية والـ ROI`, `الفتات والكافيين`, plus a lazy late-caffeine note on `اليوم`.
+  - **2.4.1:** `جرعاتي` is a daily timeline (`supplementSchedule.ts`: 6 parts of the day, due/overdue window, spacing cautions, `.ics` alarms), with in-app reminders, snooze and optional browser notifications. `priceSync.ts` + `priceSource` are the client half of the weekly market prices: `2.5` serves the feed (`DATA_SCHEMA.md` section 5). Backups leave out `aiInviteToken` by default.
 - [ ] **2.5 Free-Tier Cloudflare Worker AI Proxy (`worker/`):**
   - Deployable standalone Cloudflare Worker with CORS allowlist, invite header token (`X-App-Token`), basic per-IP/token rate limiting, **KV/Cache API shared response cache**, and **mandatory sequential provider failover chain** (all 4 implemented, always tried in this order):
     1. `gemini` — Google Gemini API free tier

@@ -234,6 +234,13 @@ Weighted heuristic tailored to the user's `goalMix`, `reason`, and `monthlySuppB
   - `< 30`: `skip` (وفر فلوسك حالياً)
 - **Priority Anchor Reminder:** Food, sleep, protein target, hydration, and creatine monohydrate almost always outrank fancy/exotic blends!
 
+### Daily Schedule & Spacing (`supplementSchedule.ts`)
+- **Slots:** fasted `07:30`, breakfast `09:00`, midday `13:30`, pre-workout `17:00`, post-workout `19:00`, before bed = bedtime - 45 min. All editable, and each supplement can have its own time.
+- **Due:** from 15 min before to 90 min after. Later it is overdue, except training-day supplements and caffeine that would now cost sleep: those are never chased.
+- **The day ends after bedtime**, not at midnight (4 h later at most), so a dose at 00:15 still counts for the day before.
+- **Cautions (amber, never a diagnosis):** caffeine inside the 8 h before bedtime; zinc within 1 h of magnesium or a multivitamin; D3, omega-3 or a multivitamin on an empty stomach; zinc on an empty stomach (nausea).
+- Never suggest doubling a missed dose.
+
 ### Hidden Intake ("الفتات") Rolling Weekly Thresholds
 - Track **7-day totals** for `estKcal`, `estSugarG`, `estCaffeineMg`.
 - Friendly visual insight (no shaming!): e.g., *"الصوصات ومشروبات الطاقة الأسبوع ده ضافوا ~1,400 كالوري و 95 جم سكر — دول تقريباً يعادلوا يوم كامل أكل!"*

@@ -48,6 +48,8 @@ export default defineConfig(({ command, isPreview }) => ({
         ],
       },
       workbox: {
+        // Opens the app when a supplement notification is tapped.
+        importScripts: ['sw-notifications.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Exercise pictures the user linked: kept after the first view so they open offline.
         // Few entries, because browsers count a cross-origin image as several MB of quota.

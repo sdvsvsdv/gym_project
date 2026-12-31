@@ -23,7 +23,7 @@ function formatMegabytes(bytes: number): string {
 export function DataBackupSection() {
   const overview = useDbOverview();
   const [storage, setStorage] = useState<StorageStatus>({});
-  const [includeApiKey, setIncludeApiKey] = useState(false);
+  const [includeSecrets, setIncludeSecrets] = useState(false);
   const [incoming, setIncoming] = useState<Backup | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -53,8 +53,8 @@ export function DataBackupSection() {
 
   const handleExport = () =>
     run(async () => {
-      await exportBackup({ includeApiKey });
-      setIncludeApiKey(false);
+      await exportBackup({ includeSecrets });
+      setIncludeSecrets(false);
       return { kind: 'success', text: 'النسخة الاحتياطية جاهزة. احفظها في مكان أمان.' };
     }, 'التصدير ماكملش. جرّب تاني.');
 
@@ -181,12 +181,12 @@ export function DataBackupSection() {
           <label className="flex min-h-11 items-center gap-3 py-2 text-sm leading-relaxed text-ink-muted">
             <input
               type="checkbox"
-              checked={includeApiKey}
-              onChange={(event) => setIncludeApiKey(event.target.checked)}
+              checked={includeSecrets}
+              onChange={(event) => setIncludeSecrets(event.target.checked)}
               disabled={!ready || busy}
               className="size-5 shrink-0 accent-accent"
             />
-            تضمين مفتاح الـ&nbsp;API الشخصي (غير مستحسن للمشاركة)
+            تضمين مفاتيح الاتصال والدعوة الشخصية (غير مستحسن للمشاركة)
           </label>
 
           <button

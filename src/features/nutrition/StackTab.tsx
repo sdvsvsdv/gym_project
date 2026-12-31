@@ -1,27 +1,39 @@
-import { Check, Flame, Pill } from 'lucide-react';
+import { CalendarPlus, Pill, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { ChoiceChip } from '../../components/ChoiceChip.tsx';
-import type { ISODate, SupplementItem, SupplementLog } from '../../db/types.ts';
+import type { SupplementItem, SupplementLog, SupplementSchedulePrefs } from '../../db/types.ts';
 import {
   clockOf,
   computeSupplementAdherence,
   DAILY_CAFFEINE_CAUTION_MG,
-  evaluateCaffeineTiming,
-  isLateForCaffeine,
   summarizeCaffeineDay,
   SUMMARY_DAYS,
-  toTimestamp,
   type CaffeineEntry,
 } from '../../engine/nutritionEngine.ts';
+import {
+  BEFORE_BED_MINUTES,
+  buildDailySupplementSchedule,
+  calendarDateOf,
+  detectTimingConflicts,
+  generateSupplementICS,
+  ICS_FILE_NAME,
+  pickReminder,
+  scheduleDate,
+  SLOT_LABELS,
+  type ScheduleSlot,
+} from '../../engine/supplementSchedule.ts';
 import { addDays } from '../../utils/dates.ts';
-import { isolateLatin } from '../../utils/text.ts';
-import { amount, clockLabel, dayLabel, daysLabel, durationLabel } from './labels.ts';
-import { markTaken, setTakenAt, unmarkTaken } from './nutritionStore.ts';
-import { Badge, Caution, PRIMARY_BUTTON, TimeField, type Run } from './parts.tsx';
+import { DoseCard } from './DoseCard.tsx';
+import { DueBanner } from './DueBanner.tsx';
+import { amount, clockLabel, CONFLICT_FLAGS, conflictText, countdownLabel, dayLabel } from './labels.ts';
+import { Badge, Caution, OUTLINE_BUTTON, PRIMARY_BUTTON, type Run } from './parts.tsx';
+import { ScheduleSheet } from './ScheduleSheet.tsx';
 
 interface StackTabProps {
-  today: ISODate;
+  now: Date;
   bedtimeHour: number;
+  prefs: SupplementSchedulePrefs;
+  nickname?: string;
   /** In the stack, best value first. */
   stack: readonly SupplementItem[];
   logs: readonly SupplementLog[];
@@ -30,11 +42,35 @@ interface StackTabProps {
   onOpenCatalog: () => void;
 }
 
-/** What to take, ticked off day by day. */
-export function StackTab({ today, bedtimeHour, stack, logs, caffeine, run, onOpenCatalog }: StackTabProps) {
+function downloadCalendar(slots: readonly ScheduleSlot[], nickname?: string): void {
+  const file = generateSupplementICS(slots, nickname);
+  if (!file) return;
+  const url = URL.createObjectURL(new Blob([file], { type: 'text/calendar;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = ICS_FILE_NAME;
+  link.click();
+  // Safari still reads the URL after `click()` returns.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+const STATE_BADGES: Partial<Record<ScheduleSlot['state'], { label: string; style: string }>> = {
+  done: { label: 'خلصت ✓', style: 'bg-accent/15 text-accent' },
+  due: { label: 'دلوقتي', style: 'bg-accent text-on-accent' },
+  overdue: { label: 'فات معادها', style: 'bg-caution/15 text-caution' },
+};
+
+/** The day as a timeline: what to take, when, and what is due right now. */
+export function StackTab(props: StackTabProps) {
+  const { now, bedtimeHour, prefs, nickname, stack, logs, caffeine, run, onOpenCatalog } = props;
   // Days ago rather than a date, so "today" stays today after midnight.
   const [daysAgo, setDaysAgo] = useState(0);
+  const [adjusting, setAdjusting] = useState(false);
+  const { slotTimes, snoozedUntil } = prefs;
+  // Not always the calendar's: the list of the day stays open until after bedtime.
+  const today = scheduleDate(now, bedtimeHour, slotTimes);
   const date = addDays(today, -daysAgo);
+  const isToday = daysAgo === 0;
 
   if (stack.length === 0) {
     return (
@@ -52,14 +88,20 @@ export function StackTab({ today, bedtimeHour, stack, logs, caffeine, run, onOpe
   }
 
   const adherence = computeSupplementAdherence(logs, stack, today);
-  // Timed ones first, in the order of the day. The sort is stable, so the rest keep their ranking.
-  const ordered = [...stack].sort((a, b) => (a.reminderTime ?? '99').localeCompare(b.reminderTime ?? '99'));
-  const logOf = (id: string) => logs.find((log) => log.date === date && log.supplementId === id && log.taken);
-  const takenCount = ordered.filter(({ id }) => logOf(id)).length;
+  const dayLogs = logs.filter((log) => log.date === date && log.taken);
+  const logOf = (id: string) => dayLogs.find((log) => log.supplementId === id);
+  const schedule = buildDailySupplementSchedule(stack, dayLogs, clockOf(now).time, bedtimeHour, slotTimes);
+  const reminder = isToday ? pickReminder(schedule, date, now, snoozedUntil) : undefined;
+  const conflicts = detectTimingConflicts(stack, slotTimes, bedtimeHour);
+  const nameOf = (id: string) => stack.find((item) => item.id === id)?.nameAr ?? id;
+  const takenCount = stack.filter(({ id }) => logOf(id)).length;
   const day = summarizeCaffeineDay(caffeine, date, bedtimeHour);
+  const { nextSlot } = schedule;
 
   return (
     <div className="space-y-3">
+      {reminder && <DueBanner reminder={reminder} run={run} />}
+
       <div role="group" aria-label="اليوم" className="grid grid-cols-4 gap-2">
         {Array.from({ length: SUMMARY_DAYS }, (_, ago) => (
           <ChoiceChip
@@ -72,10 +114,56 @@ export function StackTab({ today, bedtimeHour, stack, logs, caffeine, run, onOpe
           </ChoiceChip>
         ))}
       </div>
+      {isToday && today !== clockOf(now).date && (
+        <p data-late-night className="text-sm leading-relaxed text-ink-muted">
+          عدّينا نص الليل، بس ده لسه جدول اليوم اللي ماخلصش. الجديد بيبدأ بعد ميعاد نومك.
+        </p>
+      )}
 
-      <p role="status" className="font-semibold tabular-nums">
-        {takenCount === ordered.length ? 'خدت كل مكملاتك ✓' : `خدت ${takenCount} من ${ordered.length}`}
-      </p>
+      <div>
+        <p role="status" className="font-semibold tabular-nums">
+          {takenCount === stack.length ? 'خدت كل مكملاتك ✓' : `خدت ${takenCount} من ${stack.length}`}
+        </p>
+        {isToday && nextSlot && (
+          <p data-next-slot={nextSlot.key} className="text-sm leading-relaxed text-ink-muted tabular-nums">
+            الجاي: {SLOT_LABELS[nextSlot.slot]} الساعة {clockLabel(nextSlot.time)}، بعد{' '}
+            {countdownLabel(nextSlot.minutesUntil)}.
+          </p>
+        )}
+      </div>
+
+      <div className="grid gap-2">
+        <button type="button" onClick={() => setAdjusting(true)} className={OUTLINE_BUTTON}>
+          <SlidersHorizontal aria-hidden className="size-4 shrink-0" />
+          ظبط المواعيد والإشعارات
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            void run(
+              async () => downloadCalendar(schedule.slots, nickname),
+              'الملف نزل. افتحه من التنزيلات واختار التقويم، وهيضيف تنبيه يومي متكرر لكل معاد.',
+            )
+          }
+          className={OUTLINE_BUTTON}
+        >
+          <CalendarPlus aria-hidden className="size-4 shrink-0" />
+          ضيفها لتقويم الموبايل (.ics)
+        </button>
+        <p className="text-sm leading-relaxed text-ink-muted">
+          التقويم بينبّهك حتى والتطبيق مقفول. لو غيّرت المواعيد، امسح القديمة من التقويم وضيف الملف تاني.
+        </p>
+      </div>
+
+      {conflicts.map((conflict) => {
+        const { title, text } = conflictText(conflict, nameOf);
+        return (
+          <Caution key={conflict.kind} name={conflict.kind}>
+            <p className="font-semibold">{title}</p>
+            <p>{text}</p>
+          </Caution>
+        );
+      })}
       {day.isOverDaily && (
         <Caution name="daily">
           <p>
@@ -85,89 +173,45 @@ export function StackTab({ today, bedtimeHour, stack, logs, caffeine, run, onOpe
         </Caution>
       )}
 
-      <ul className="space-y-2">
-        {ordered.map((item) => {
-          const log = logOf(item.id);
-          const { takenCount: count, targetCount, streak } = adherence[item.id]!;
-          const time = log?.takenAt && clockOf(log.takenAt).time;
-          const timing = time ? evaluateCaffeineTiming(time, bedtimeHour) : undefined;
-          const isLate = Boolean(log?.caffeineMg && timing && isLateForCaffeine(timing));
+      <ol className="space-y-4">
+        {schedule.slots.map((entry) => {
+          const badge = isToday || entry.state === 'done' ? STATE_BADGES[entry.state] : undefined;
           return (
-            <li key={item.id} data-dose={item.id} className="rounded-2xl border border-line bg-surface p-3">
-              <button
-                type="button"
-                aria-pressed={log !== undefined}
-                onClick={() =>
-                  void run(() =>
-                    log
-                      ? unmarkTaken(log.id)
-                      : markTaken(item, date, daysAgo === 0 ? new Date().toISOString() : undefined),
-                  )
-                }
-                className="flex min-h-14 w-full items-center gap-3 rounded-xl text-start active:bg-surface-raised"
-              >
-                <span
-                  aria-hidden
-                  className={`grid size-11 shrink-0 place-items-center rounded-full border-2 ${
-                    log ? 'border-accent bg-accent text-on-accent' : 'border-line'
-                  }`}
-                >
-                  {log && <Check className="size-6" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block leading-snug font-bold wrap-anywhere">{isolateLatin(item.nameAr)}</span>
-                  <span className="block text-sm leading-relaxed text-ink-muted">
-                    {item.reminderTime && `${clockLabel(item.reminderTime)} · `}
-                    {isolateLatin(item.doseText)}
-                  </span>
-                </span>
-                <span className={`shrink-0 text-sm font-semibold ${log ? 'text-accent' : 'text-ink-muted'}`}>
-                  {log ? (daysAgo === 0 ? 'خدته النهارده' : 'خدته') : 'لسه'}
-                </span>
-              </button>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{isolateLatin(item.timingAr)}</p>
-              <p className="mt-2 flex flex-wrap items-center gap-1.5" data-adherence={`${count}/${targetCount}`}>
-                <Badge className={count >= targetCount ? 'bg-accent/15 text-accent' : 'bg-surface-raised'}>
-                  {count} من {targetCount} آخر أسبوع
-                </Badge>
-                {targetCount === SUMMARY_DAYS && streak > 1 && (
-                  <Badge className="inline-flex items-center gap-1 bg-accent/15 text-accent">
-                    <Flame aria-hidden className="size-3.5" />
-                    {daysLabel(streak)} ورا بعض
-                  </Badge>
+            <li key={entry.key} data-slot={entry.key} data-state={entry.state}>
+              <h3 className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-bold tabular-nums">{clockLabel(entry.time)}</span>
+                <span className="font-semibold">{SLOT_LABELS[entry.slot]}</span>
+                {entry.key === 'before_bed' && !slotTimes?.before_bed && (
+                  <Badge className="bg-guide/15 text-guide">قبل نومك بـ {BEFORE_BED_MINUTES} د</Badge>
                 )}
-                {item.caffeineMg && <Badge>كافيين {amount(item.caffeineMg, 'mg')}</Badge>}
-              </p>
-              {item.id === 'creatine' && count < targetCount && (
-                <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                  الكرياتين مفعوله من الانتظام. لو نسيت يوم، كمّل عادي من غير ما تعوّض.
-                </p>
-              )}
-              {log?.caffeineMg && (
-                <div className="mt-3 space-y-2 border-t border-line pt-3">
-                  <TimeField
-                    label="خدته الساعة كام؟"
-                    value={time ?? ''}
-                    onChange={(value) => {
-                      if (value) void run(() => setTakenAt(log.id, toTimestamp(date, value)));
-                    }}
+                {badge && <Badge className={badge.style}>{badge.label}</Badge>}
+              </h3>
+              <ul className="space-y-2">
+                {entry.items.map((item) => (
+                  <DoseCard
+                    key={item.id}
+                    item={item}
+                    date={date}
+                    isToday={isToday}
+                    log={logOf(item.id)}
+                    adherence={adherence[item.id]!}
+                    bedtimeHour={bedtimeHour}
+                    flags={conflicts
+                      .filter(({ itemIds }) => itemIds.includes(item.id))
+                      .map(({ kind }) => CONFLICT_FLAGS[kind])}
+                    dateOf={(time) => calendarDateOf(date, time, bedtimeHour, slotTimes)}
+                    run={run}
                   />
-                  {isLate && timing && (
-                    <Caution name="late-dose">
-                      <p className="font-semibold">
-                        {timing.isPastBedtime
-                          ? 'كافيين في وقت نومك'
-                          : `كافيين قبل نومك بـ ${durationLabel(timing.minutesUntilBedtime)} بس`}
-                      </p>
-                      <p>ممكن يأخر نومك ويقلل الريكافري. المرة الجاية خده قبل {clockLabel(`${timing.cutoffHour}:00`)}.</p>
-                    </Caution>
-                  )}
-                </div>
-              )}
+                ))}
+              </ul>
             </li>
           );
         })}
-      </ul>
+      </ol>
+
+      {adjusting && (
+        <ScheduleSheet prefs={prefs} bedtimeHour={bedtimeHour} run={run} onClose={() => setAdjusting(false)} />
+      )}
     </div>
   );
 }

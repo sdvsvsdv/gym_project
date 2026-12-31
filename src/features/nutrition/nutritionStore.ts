@@ -73,11 +73,16 @@ export const nutritionProfile = (profile: UserProfile | undefined): NutritionPro
 
 // --- Supplements ---
 
-/** Writes one supplement whole, with its derived cost and score brought up to date. */
-export async function saveSupplement(item: SupplementItem, profile: NutritionProfile): Promise<void> {
+/** Brings the derived cost and score up to date. */
+export function withScores(item: SupplementItem, profile: NutritionProfile): SupplementItem {
   const { score, verdict } = evaluateSupplementROI(item, profile);
   const cost = monthlyCost(item, item.priceCurrency ?? profile.currency) ?? 0;
-  await db.supplements.put({ ...item, monthlyCostEst: cost, roiScore: score, roiVerdict: verdict });
+  return { ...item, monthlyCostEst: cost, roiScore: score, roiVerdict: verdict };
+}
+
+/** Writes one supplement whole. */
+export async function saveSupplement(item: SupplementItem, profile: NutritionProfile): Promise<void> {
+  await db.supplements.put(withScores(item, profile));
 }
 
 export async function setInStack(item: SupplementItem, isActiveInStack: boolean): Promise<void> {
@@ -96,15 +101,23 @@ export async function deleteSupplement(id: string): Promise<void> {
 
 // --- Doses ---
 
+const doseLog = (item: SupplementItem, date: ISODate, takenAt: string | undefined): SupplementLog => ({
+  id: `${date}_${item.id}`,
+  date,
+  supplementId: item.id,
+  taken: true,
+  ...(takenAt ? { takenAt } : {}),
+  ...(item.caffeineMg ? { caffeineMg: item.caffeineMg } : {}),
+});
+
 export async function markTaken(item: SupplementItem, date: ISODate, takenAt: string | undefined): Promise<void> {
-  await db.supplementLogs.put({
-    id: `${date}_${item.id}`,
-    date,
-    supplementId: item.id,
-    taken: true,
-    ...(takenAt ? { takenAt } : {}),
-    ...(item.caffeineMg ? { caffeineMg: item.caffeineMg } : {}),
-  });
+  await db.supplementLogs.put(doseLog(item, date, takenAt));
+}
+
+/** Taken just now. */
+export async function markAllTaken(items: readonly SupplementItem[], date: ISODate): Promise<void> {
+  const takenAt = new Date().toISOString();
+  await db.supplementLogs.bulkPut(items.map((item) => doseLog(item, date, takenAt)));
 }
 
 export const unmarkTaken = (id: string) => db.supplementLogs.delete(id);

@@ -5,13 +5,14 @@ import { EDIT_PROFILE_PATH } from '../../app/navigation.ts';
 import { ChoiceChip } from '../../components/ChoiceChip.tsx';
 import { TextField } from '../../components/fields.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
-import type { SupplementItem } from '../../db/types.ts';
+import type { AppSettings, SupplementItem } from '../../db/types.ts';
 import type { NutritionProfile, RankedSupplement, StackBudget } from '../../engine/nutritionEngine.ts';
 import { parseNumber } from '../../utils/numbers.ts';
 import { isolateLatin } from '../../utils/text.ts';
 import { CURRENCY_LABELS, money } from './labels.ts';
 import { setBudget, setInStack } from './nutritionStore.ts';
 import { Caution, Meter, OUTLINE_BUTTON, PRIMARY_BUTTON, type Run } from './parts.tsx';
+import { PriceSyncBar } from './PriceSyncBar.tsx';
 import { SupplementCard } from './SupplementCard.tsx';
 import { SupplementSheet } from './SupplementSheet.tsx';
 
@@ -25,10 +26,12 @@ const FILTERS: readonly { label: string; test: (entry: RankedSupplement) => bool
 interface BudgetTabProps {
   stack: StackBudget;
   profile: NutritionProfile;
+  settings: AppSettings;
+  now: Date;
   run: Run;
 }
 
-function BudgetSheet({ profile, run, onClose }: Omit<BudgetTabProps, 'stack'> & { onClose: () => void }) {
+function BudgetSheet({ profile, run, onClose }: Pick<BudgetTabProps, 'profile' | 'run'> & { onClose: () => void }) {
   const [value, setValue] = useState(profile.monthlySuppBudget > 0 ? String(profile.monthlySuppBudget) : '');
   const [error, setError] = useState<string>();
   const save = async (close: () => void) => {
@@ -64,7 +67,7 @@ function BudgetSheet({ profile, run, onClose }: Omit<BudgetTabProps, 'stack'> & 
 }
 
 /** The catalog ranked by value for this user, against what they can spend. */
-export function BudgetTab({ stack, profile, run }: BudgetTabProps) {
+export function BudgetTab({ stack, profile, settings, now, run }: BudgetTabProps) {
   const [filter, setFilter] = useState(0);
   const [editing, setEditing] = useState<SupplementItem | 'new'>();
   const [editingBudget, setEditingBudget] = useState(false);
@@ -134,6 +137,8 @@ export function BudgetTab({ stack, profile, run }: BudgetTabProps) {
             : 'مش بنحوّل عملات. اكتب سعر كل مكمل بالدولار زي ما بتشتريه.'}
         </p>
       </section>
+
+      <PriceSyncBar settings={settings} now={now} run={run} />
 
       <div role="group" aria-label="فلتر المكملات" className="grid grid-cols-2 gap-2">
         {FILTERS.map(({ label }, index) => (
