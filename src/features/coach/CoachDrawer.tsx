@@ -1,14 +1,14 @@
 import { X } from 'lucide-react';
-import type { Ref } from 'react';
+import type { RefObject } from 'react';
 import { PreviewChip } from '../../components/PreviewChip.tsx';
-import { describeMix } from '../../config/profileOptions.ts';
-import { useProfile } from '../../db/profileStore.ts';
+import { CoachActions } from './CoachActions.tsx';
+import { useBriefing } from './useBriefing.ts';
 
 const PREVIEW_CHIPS = ['الجهاز زحمة، أبدّل بإيه؟', 'الوزن تقيل أوي', 'سخّنّي للتمرينة', 'المكمل ده مفيد؟'];
 
-/** Placeholder sheet until the real assistant lands in task 2.6. */
-export function CoachDrawer({ ref }: { ref: Ref<HTMLDialogElement> }) {
-  const profile = useProfile((state) => state.profile);
+/** Today's briefing from any screen. Free chat joins it in task 2.6. */
+export function CoachDrawer({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
+  const briefing = useBriefing();
 
   return (
     <dialog
@@ -35,17 +35,22 @@ export function CoachDrawer({ ref }: { ref: Ref<HTMLDialogElement> }) {
           </form>
         </div>
         <div className="mt-2 space-y-2 rounded-2xl rounded-ss-md bg-surface-raised p-4 leading-relaxed">
-          <p>
-            أهلاً يا <bdi className="wrap-anywhere">{profile?.nickname ?? 'بطل'}</bdi>، أنا الكوتش! لسه بسخّن.
-            المساعد الذكي هيشتغل في المرحلة 2.6، وساعتها اسألني في أي حاجة وانت في نص التمرينة.
+          <p className="font-semibold wrap-anywhere">
+            {briefing.greetingAr} {briefing.headlineAr}
           </p>
-          {profile && (
-            <p className="text-ink-muted tabular-nums">
-              حافظ ميكسك: <bdi dir="ltr">{describeMix(profile.goalMix)}</bdi>
-            </p>
+          {briefing.bodyLinesAr.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          {briefing.deloadNoteAr && (
+            <p className="border-s-2 border-caution ps-3">{briefing.deloadNoteAr}</p>
           )}
         </div>
-        <p className="mt-4 mb-2 text-sm text-ink-muted">حاجات هتقدر تسألني فيها:</p>
+        <div className="mt-3">
+          <CoachActions actions={briefing.actions} onNavigate={() => ref.current?.close()} />
+        </div>
+        <p className="mt-5 mb-2 text-sm leading-relaxed text-ink-muted">
+          الكلام ده شغال من غير نت. الشات بالـ&nbsp;AI هيشتغل في المرحلة 2.6، وساعتها اسألني زي كده:
+        </p>
         <div className="flex flex-wrap gap-2">
           {PREVIEW_CHIPS.map((label) => (
             <PreviewChip key={label} label={label} />

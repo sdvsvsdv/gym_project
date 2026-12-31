@@ -4,6 +4,7 @@ import { CoachFab } from '../features/coach/CoachFab.tsx';
 import { AppHeader } from './AppHeader.tsx';
 import { BottomNav } from './BottomNav.tsx';
 import { screenTitle } from './navigation.ts';
+import { ScreenBoundary } from './ScreenBoundary.tsx';
 import { UpdateToast } from './UpdateToast.tsx';
 
 /** Scroll offset of each visited history entry. Lives outside React to survive full-screen forms. */
@@ -39,7 +40,9 @@ export function AppShell() {
       <UpdateToast />
       {/* Bottom padding clears the nav (4rem) and the coach button (3.5rem + gaps). */}
       <main className="flex-1 px-4 pt-4 pb-[calc(var(--nav-height)+env(safe-area-inset-bottom)+6rem)]">
-        <Outlet />
+        <ScreenBoundary>
+          <Outlet />
+        </ScreenBoundary>
       </main>
       <CoachFab />
       <BottomNav />

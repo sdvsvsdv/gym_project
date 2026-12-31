@@ -1,6 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, useEffect, useState, type ReactNode } from 'react';
+import { ScreenBoundary } from '../../app/ScreenBoundary.tsx';
 import { useProfile } from '../../db/profileStore.ts';
-import { OnboardingWizard } from './OnboardingWizard.tsx';
+
+// Needed once per device, so it stays out of the main bundle.
+const OnboardingWizard = lazy(async () => ({ default: (await import('./OnboardingWizard.tsx')).OnboardingWizard }));
 
 /**
  * Shows the wizard instead of the app until a profile exists. Blocked storage goes straight
@@ -17,6 +20,12 @@ export function FirstRunGate({ children }: { children: ReactNode }) {
   }, [canEnter]);
 
   if (entered || canEnter) return children;
-  if (status === 'ready') return <OnboardingWizard />;
+  if (status === 'ready') {
+    return (
+      <ScreenBoundary>
+        <OnboardingWizard />
+      </ScreenBoundary>
+    );
+  }
   return null; // Reading the profile takes a few milliseconds; a spinner would only flash.
 }

@@ -17,7 +17,7 @@
   - Seed initial curated library (~60–70 exercises covering Big 3 + variations, machines/supported rows, compound lifts, and neglected minor muscles like neck, tibialis, rear delts, adductors, rotator cuff, forearms), including **12–16 diverse/uncommon Core lifts** (e.g., Copenhagen Plank, Pallof Press, Stir-the-Pot, Dragon Flag negatives).
   - Build **Hybrid Exercise Viewer** component: shows open-source GIF/image if `mediaUrl` exists (cached offline gracefully with fallback), PLUS a **Parametric SVG Renderer** (`svgTemplateId`) for bar path, joint angles, stance/grip diagrams, and exercises with no GIF.
   - **Custom Exercise creation:** optional `sourceUrl` (video link, opened externally — never scraped), pasted `captionText`, optional local-video keyframe picker (in-session thumbnails only, video never stored), and an offline keyword parser (`src/engine/exerciseParser.ts`) that pre-fills the form for review.
-- [ ] **1.2 Attendance & Daily Briefing (`اليوم`):**
+- [x] **1.2 Attendance & Daily Briefing (`اليوم`):**
   - Daily check-in card ("روحت الجيم النهارده ولا لأ؟" → trained / rest / missed / active recovery + quick 1–5 energy/sleep/soreness taps).
   - Smart missed-day handler (shift split forward gently or offer shortened session — zero guilt).
   - Offline rule-based Coach greeting summarizing today's session, warm-up focus, and fatigue state.

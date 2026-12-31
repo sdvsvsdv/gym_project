@@ -14,7 +14,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function ProfileCard() {
+/** `compact` keeps the name and the mix only. */
+export function ProfileCard({ compact = false }: { compact?: boolean }) {
   const { status, profile } = useProfile();
 
   return (
@@ -31,10 +32,14 @@ export function ProfileCard() {
           <Row label="الميكس">
             <bdi dir="ltr">{describeMix(profile.goalMix)}</bdi>
           </Row>
-          <Row label="أيام التمرين">{profile.daysPerWeek} في الأسبوع</Row>
-          <Row label="ميزانية المكملات">
-            {profile.monthlySuppBudget.toLocaleString('en-US')} {profile.currency === 'EGP' ? 'جنيه' : 'دولار'}
-          </Row>
+          {!compact && (
+            <>
+              <Row label="أيام التمرين">{profile.daysPerWeek} في الأسبوع</Row>
+              <Row label="ميزانية المكملات">
+                {profile.monthlySuppBudget.toLocaleString('en-US')} {profile.currency === 'EGP' ? 'جنيه' : 'دولار'}
+              </Row>
+            </>
+          )}
         </dl>
       )}
       {status === 'ready' && (
