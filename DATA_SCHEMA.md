@@ -54,6 +54,8 @@ export type AIProviderId = 'gemini' | 'groq' | 'workers_ai' | 'openrouter';
 
 ## 2. Dexie Tables (Indexes & Interfaces)
 
+> **Never index booleans:** IndexedDB keys cannot be `true`/`false`, so records are silently left out of such an index and `.where(flag).equals(true)` throws. Flags (`isSupported`, `isActive`, `isSweetSpot`, `isRedFlag`, …) stay plain TypeScript `boolean` and are never listed as indexes. Filter them in memory, after narrowing by a real index where one helps: `db.programs.filter(p => p.isActive).first()`, `db.tweakExperiments.where('exerciseId').equals(id).filter(t => t.isSweetSpot).first()`.
+
 ### 2.1 `profile` (key: `id` = `'me'`)
 ```ts
 export interface UserProfile {
@@ -81,7 +83,7 @@ export interface UserProfile {
 }
 ```
 
-### 2.2 `exercises` (indexes: `id, nameEn, nameAr, movementPattern, big3Family, isSupported, *primaryMuscles, *equipment`)
+### 2.2 `exercises` (indexes: `id, nameEn, nameAr, movementPattern, big3Family, *primaryMuscles, *equipment`)
 ```ts
 export interface MuscleWeight {
   muscle: MuscleGroup;
@@ -136,7 +138,7 @@ export interface Exercise {
 
 > **`primaryMuscles` is derived:** Dexie multi-entry indexes need a flat array of keys and cannot index inside `muscleWeights` objects. Always compute it on write (seed, custom exercise, import) as `muscleWeights.filter(m => m.factor >= 0.5).map(m => m.muscle)`, so `db.exercises.where('primaryMuscles').equals('chest')` works. `muscleWeights` stays the source of truth for volume math.
 
-### 2.3 `programs` (indexes: `id, name, isActive`)
+### 2.3 `programs` (indexes: `id, name`)
 ```ts
 export interface ProgramExerciseSlot {
   slotId: string;
@@ -215,7 +217,7 @@ export interface WorkoutLog {
 }
 ```
 
-### 2.5 `tweakExperiments` (indexes: `id, exerciseId, isSweetSpot, date`)
+### 2.5 `tweakExperiments` (indexes: `id, exerciseId, date`)
 ```ts
 export interface TweakExperiment {
   id: string;
@@ -289,7 +291,7 @@ export interface HiddenIntakeLog {
 }
 ```
 
-### 2.9 `painReports` (indexes: `id, date, area, isRedFlag`)
+### 2.9 `painReports` (indexes: `id, date, area`)
 ```ts
 export interface PainReport {
   id: string;
@@ -398,17 +400,20 @@ Headers:
 Provider failover (locked order, tried sequentially):
 ```ts
 export const PROVIDER_ORDER: readonly AIProviderId[] = ['gemini', 'groq', 'workers_ai', 'openrouter'];
+export const PROVIDER_TIMEOUT_MS = 4_000;    // Cap per provider attempt
+export const TOTAL_AI_BUDGET_MS = 14_000;    // Cap for the whole chain; each attempt gets min(PROVIDER_TIMEOUT_MS, time left)
 
 export interface AssistantResponseMeta {
   provider: AIProviderId;             // Provider that produced the reply
   cached: boolean;
   cacheLayer: 'miss' | 'kv' | 'cache_api';
-  fallbackUsed: boolean;              // true when provider !== PROVIDER_ORDER[0]
-  attemptedProviders: AIProviderId[]; // Providers actually called, in order (unconfigured ones are skipped, not listed)
+  fallbackUsed: boolean;              // true ONLY when an attempted earlier provider failed: attemptedProviders.length > 1
+  attemptedProviders: AIProviderId[]; // Providers actually called, in order (unconfigured ones are skipped, not listed; [] on a cache hit)
 }
 ```
-- Next provider on: HTTP `429`, `5xx`, timeout (~8s), network error, or malformed JSON.
-- All 4 failed or unconfigured → HTTP `503` with `{ "error": "all_providers_failed", "meta": { "fallbackUsed": true, "attemptedProviders": [...] } }`; client then answers from `offline_rules`.
+- Next provider on: HTTP `429`, `5xx`, timeout (`PROVIDER_TIMEOUT_MS`), network error, or malformed JSON.
+- `gemini` unconfigured and `groq` answers first try → `fallbackUsed: false`. `gemini` times out and `groq` answers → `fallbackUsed: true`.
+- All 4 failed or unconfigured, or `TOTAL_AI_BUDGET_MS` spent → HTTP `503` with `{ "error": "all_providers_failed", "meta": { "fallbackUsed": <same rule>, "attemptedProviders": [...] } }`; client then answers from `offline_rules`.
 
 Request JSON:
 ```json

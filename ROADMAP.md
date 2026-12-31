@@ -6,7 +6,7 @@
 
 ## Phase 0 — Foundation & Local-First Shell
 - [x] **0.1 Scaffold & Tooling:** Initialize Vite + React + TypeScript (strict) + Tailwind CSS + `lucide-react` + `zustand` + `dexie` + `vite-plugin-pwa`. Configure `HashRouter` and dynamic `base` path for GitHub Pages.
-- [ ] **0.2 RTL Theme & Layout Shell:** Load Arabic-friendly font (e.g., `Cairo` or `IBM Plex Sans Arabic` with clean numeric tabular figures for weights/reps). Dark-mode gym UI, bottom navigation bar (5 tabs max: `اليوم`, `التمرين`, `البرامج`, `المكملات`, `الأدلة`), persistent floating **El-Coach FAB** placeholder, ≥ 44px touch targets.
+- [x] **0.2 RTL Theme & Layout Shell:** Load Arabic-friendly font (e.g., `Cairo` or `IBM Plex Sans Arabic` with clean numeric tabular figures for weights/reps). Dark-mode gym UI, bottom navigation bar (5 tabs max: `اليوم`, `التمرين`, `البرامج`, `المكملات`, `الأدلة`), persistent floating **El-Coach FAB** placeholder, ≥ 44px touch targets.
 - [ ] **0.3 IndexedDB Layer & Backup:** Implement Dexie database from `DATA_SCHEMA.md` (empty seeded hooks first), versioning strategy, and **Settings → Export JSON / Import JSON** (full restore with schema validation + overwrite preview).
 - [ ] **0.4 First-Run Onboarding (Quick & Friendly):** Conversational 4-step Egyptian Arabic wizard: Name/nickname, Discipline Mix sliders (Powerlifting / Hypertrophy / CrossFit / Hybrid + Mobility/Grip/Core flags), Weekly days (2–6) & gym equipment profile, Supplement monthly budget (EGP) + optional body-lever notes. Saves to `profile`.
 
@@ -62,13 +62,13 @@
     2. `groq` — Groq free tier
     3. `workers_ai` — Cloudflare Workers AI (10k Neurons/day)
     4. `openrouter` — OpenRouter `:free` models
-  - Failover rules: move to the next provider on HTTP `429`, `5xx`, timeout (~8s), network error, or malformed JSON; skip providers that are not configured; return `503` if all 4 fail or are unconfigured (client then falls back to `offline_rules`). Record `attemptedProviders` + `fallbackUsed` in response `meta`.
+  - Failover rules: move to the next provider on HTTP `429`, `5xx`, timeout (~4s per attempt), network error, or malformed JSON; skip providers that are not configured; cap the whole request at ~14s; return `503` if all 4 fail or are unconfigured, or the budget runs out (client then falls back to `offline_rules`). Record `attemptedProviders` + `fallbackUsed` in response `meta` (`fallbackUsed` is `true` only when an attempted earlier provider actually failed, not when it was skipped as unconfigured).
   - Strict JSON-mode prompt wrapper enforcing Arabic Egyptian coach tone, safety rules, and structured `actions[]`. Includes `worker/README.md` with step-by-step free deployment instructions (zero cost, API key hidden).
   - Optional **BYOK** mode in app Settings (stored strictly in local IndexedDB) if shared proxy isn't configured or hits rate limits.
 - [ ] **2.6 Persistent Interactive Coach Drawer (`El-Coach`):**
   - Floating button on every screen opening a smooth chat drawer.
   - **Auto Context Injector:** attaches compact JSON snapshot (today's session, active exercise + sweet-spot tweaks, fatigue score, goal mix, budget, active pain flag) so every answer feels personal.
-  - **Structured Action Chips:** AI replies can include clickable buttons (`SWAP_EXERCISE`, `LOG_TWEAK`, `ADJUST_LOAD`, `OPEN_GUIDE`, `ADD_SUPP_CHECK`, `START_WARMUP`) executed directly inside the app with confirmation.
+  - **Structured Action Chips:** AI replies can include clickable buttons (`SWAP_EXERCISE`, `LOG_TWEAK`, `ADJUST_LOAD`, `OPEN_GUIDE`, `CHECK_EVIDENCE`, `START_WARMUP`) executed directly inside the app with confirmation.
   - **Voice Input (`ar-EG`):** Browser Web Speech API microphone button (hands-free/chalk-friendly) with clean fallback message if unsupported.
   - Works gracefully offline using `src/engine/coachRules.ts` fallback replies when no signal.
 - [ ] **2.7 Evidence Checker (New Claims like NAC / فوار أستيل سيستين):**
@@ -102,4 +102,5 @@
 - [ ] **4.1 Friend Pack Sharing:** Export/import lightweight JSON packs for sharing a single **Program**, **Custom Exercise**, or **Tweak Preset** among friends (without overwriting personal logs).
 - [ ] **4.2 PWA Offline Audit & Notifications:** Verify airplane-mode workout logging, cached GIF/SVG fallback, icon/splash polish on iOS Safari ("Add to Home Screen") & Android Chrome, local reminder UI for daily workouts & supplements (with polite browser permission handling).
 - [ ] **4.3 GitHub Pages CI/CD:** Add `.github/workflows/deploy.yml` building `dist/` and deploying to GitHub Pages (plus short doc note on switching to Cloudflare Pages/Vercel if using a Private repo).
+  - *Note:* `.github/workflows/deploy.yml` was added early (with 0.2). Still pending here: full live-site audit and the hosting doc note.
 - [ ] **4.4 Final QA Pass:** Mobile touch audit, RTL overflow check, accessibility contrast check, backup/restore dry run, `worker/` rate-limit test.

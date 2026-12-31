@@ -1,11 +1,110 @@
+/* Self-hosted font: Arabic + Latin subsets only, precached for offline use. */
+@import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-700.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-500.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-700.css';
 @import 'tailwindcss';
 
+@theme {
+  --font-sans: 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, sans-serif;
+
+  /* Surfaces, darkest to lightest */
+  --color-backdrop: #000000; /* outside the app column on wide screens */
+  --color-canvas: #0a0a0a; /* keep in sync with theme-color and the PWA manifest */
+  --color-surface: #18191b;
+  --color-surface-raised: #26282b;
+  --color-line: #34373b;
+
+  /* Text */
+  --color-ink: #f5f5f4;
+  --color-ink-muted: #a9aeb6;
+
+  /* Primary actions and the active tab */
+  --color-accent: #a3e635;
+  --color-on-accent: #0a0a0a;
+
+  /* Reserved for training meaning, never decoration */
+  --color-caution: #fbbf24; /* fatigue */
+  --color-danger: #f87171; /* pain red flags */
+}
+
 @layer base {
+  :root {
+    --nav-height: 4rem;
+    --header-height: 3.5rem;
+  }
+
   html {
     color-scheme: dark;
+    scrollbar-gutter: stable;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* No background scrolling behind an open sheet. */
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
 
   body {
-    @apply bg-neutral-950 text-neutral-100 antialiased;
+    @apply bg-canvas font-sans text-ink antialiased sm:bg-backdrop;
+  }
+
+  a,
+  button {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Bottom sheet built on <dialog>: slides in and out, instant where unsupported. */
+@layer components {
+  .sheet {
+    translate: 0 100%;
+    transition:
+      translate 220ms ease-out,
+      overlay 220ms allow-discrete,
+      display 220ms allow-discrete;
+  }
+
+  .sheet::backdrop {
+    background: rgb(0 0 0 / 0.7);
+    opacity: 0;
+    transition:
+      opacity 220ms ease-out,
+      overlay 220ms allow-discrete,
+      display 220ms allow-discrete;
+  }
+
+  .sheet[open] {
+    translate: 0 0;
+  }
+
+  .sheet[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .sheet[open] {
+      translate: 0 100%;
+    }
+
+    .sheet[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sheet,
+    .sheet::backdrop {
+      transition: none;
+    }
   }
 }
