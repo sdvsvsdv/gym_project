@@ -3,10 +3,12 @@ import { ChoiceChip } from '../../../components/ChoiceChip.tsx';
 import { Sheet } from '../../../components/Sheet.tsx';
 import type { Exercise, PainReport, UserProfile, WorkoutLog } from '../../../db/types.ts';
 import { buildPostWorkoutDebrief, findRecord } from '../../../engine/coachRules.ts';
-import { bestHistoricalE1RM, calculateSessionCnsLoad, sessionEnd } from '../../../engine/workoutMath.ts';
+import { changedSetup } from '../../../engine/tweakQueue.ts';
+import { bestHistoricalE1RM, calculateSessionCnsLoad, lastPerformance, sessionEnd } from '../../../engine/workoutMath.ts';
 import { formatDay } from '../../../utils/dates.ts';
 import { useToday } from '../../../utils/useToday.ts';
 import { useAttendance } from '../../dashboard/attendanceStore.ts';
+import { useTweaks } from '../../tweaks/tweakStore.ts';
 import { stopRest } from '../restTimer.ts';
 import { finishWorkout, useWorkouts } from '../workoutStore.ts';
 import { SessionStats } from './SessionStats.tsx';
@@ -27,6 +29,7 @@ export function FinishSheet({ log, exerciseMap, profile, painReports, onClose, o
   const id = useId();
   const today = useToday();
   const logs = useWorkouts((state) => state.logs);
+  const experiments = useTweaks((state) => state.experiments);
   const attendance = useAttendance((state) => state.entries.find(({ date }) => date === log.date));
   const unit = profile?.unit ?? 'kg';
   const cnsLoad = useMemo(() => calculateSessionCnsLoad(log.exercises, exerciseMap), [log, exerciseMap]);
@@ -57,7 +60,19 @@ export function FinishSheet({ log, exerciseMap, profile, painReports, onClose, o
         ({ feelingTag, swapReason }) => feelingTag === 'pain' || feelingTag === 'tightness' || swapReason === 'pain',
       ),
       hadRedFlag: painReports.some(({ isRedFlag }) => isRedFlag),
-      hadTweak: log.exercises.some(({ activeTweaksSnapshot }) => activeTweaksSnapshot !== undefined),
+      // Asks for a comfort rating, so a test logged in this session has already answered it.
+      hadTweak: log.exercises.some(
+        (logged) =>
+          !experiments.some(
+            ({ workoutLogId, exerciseId }) => workoutLogId === log.id && exerciseId === logged.exerciseId,
+          ) &&
+          changedSetup(
+            logged,
+            lastPerformance(logs, logged.exerciseId)?.log.exercises.find(
+              ({ exerciseId }) => exerciseId === logged.exerciseId,
+            ),
+          ),
+      ),
     });
   });
   const [sessionRpe, setSessionRpe] = useState<number>();

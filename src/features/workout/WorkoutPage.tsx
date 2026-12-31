@@ -99,7 +99,7 @@ export function WorkoutPage() {
               ابدأ تمرينة حرة
             </button>
             <p className="mt-2 px-1 text-sm leading-relaxed text-ink-muted">
-              اختار تمارينك وانت بتلعب. تمارين يومك من برنامج جاهز جاية في المرحلة 2.1.
+              اختار تمارينك وانت بتلعب. تمارين يومك من برنامج جاهز جاية قريب.
             </p>
           </div>
         )}

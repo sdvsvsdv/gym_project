@@ -222,6 +222,14 @@ export function withTweaksSnapshot(
   return Object.keys(snapshot).length > 0 ? { ...logged, activeTweaksSnapshot: snapshot } : logged;
 }
 
+/** Whether an exercise was set up differently from last time. A first session has nothing to differ from. */
+export function changedSetup(logged: LoggedExercise, previous: LoggedExercise | undefined): boolean {
+  if (!previous) return false;
+  const now = logged.activeTweaksSnapshot ?? {};
+  const before = previous.activeTweaksSnapshot ?? {};
+  return [...new Set([...Object.keys(now), ...Object.keys(before)])].some((key) => now[key] !== before[key]);
+}
+
 /** Readable settings of a snapshot, in queue order. */
 export function describeSnapshot(
   exercise: Exercise | undefined,
