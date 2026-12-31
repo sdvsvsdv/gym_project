@@ -37,6 +37,7 @@ import type {
   StretchRoutine,
   TweakKnobDef,
   UserProfile,
+  WorkoutPrefs,
 } from './types.ts';
 
 // Checks structure and types only. Training limits (RPE range, sane weights) belong to the engine.
@@ -169,7 +170,7 @@ const loggedExercise = object<LoggedExercise>({
       computedE1RM: optional(num),
       percent1RM: optional(num),
       isWarmup: optional(bool),
-      completedAt: timestamp,
+      completedAt: optional(timestamp),
     }),
   ),
   feelingTag: optional(oneOf({ too_heavy: true, solid: true, easy: true, tightness: true, pain: true })),
@@ -376,6 +377,15 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
     voiceInputEnabled: bool,
     darkMode: bool,
     lastBackupAt: optional(timestamp),
+    workoutPrefs: optional(
+      object<WorkoutPrefs>({
+        restSec: num,
+        autoRest: bool,
+        sound: bool,
+        keepAwake: bool,
+        effortScale: oneOf({ rpe: true, rir: true }),
+      }),
+    ),
     schemaVersion: num,
   }),
 };

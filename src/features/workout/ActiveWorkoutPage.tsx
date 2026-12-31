@@ -1,0 +1,210 @@
+import { Flag, Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { ConfirmSheet } from '../../components/Sheet.tsx';
+import { Toast } from '../../components/Toast.tsx';
+import { useExercises } from '../../db/exerciseStore.ts';
+import { useProfile } from '../../db/profileStore.ts';
+import type { Exercise, WorkoutLog } from '../../db/types.ts';
+import { isCompleted } from '../../engine/workoutMath.ts';
+import { ExercisePicker } from './components/ExercisePicker.tsx';
+import { FinishSheet } from './components/FinishSheet.tsx';
+import { SessionExercise, sessionExerciseId } from './components/SessionExercise.tsx';
+import { SessionTools } from './components/SessionTools.tsx';
+import { clockText, UNIT_LABELS } from './format.ts';
+import { stopRest } from './restTimer.ts';
+import { usePainReports } from './usePainReports.ts';
+import {
+  clearNotice,
+  deleteWorkout,
+  openWithExercise,
+  renameWorkout,
+  selectActive,
+  setNotice,
+  useWorkouts,
+} from './workoutStore.ts';
+
+function ElapsedClock({ startedAt }: { startedAt: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <bdi dir="ltr" role="timer" aria-label="وقت التمرينة" className="text-xl font-bold tabular-nums">
+      {clockText(now - Date.parse(startedAt))}
+    </bdi>
+  );
+}
+
+function TitleField({ log }: { log: WorkoutLog }) {
+  /** `undefined` while nothing is being edited. */
+  const [draft, setDraft] = useState<string>();
+  const save = () => {
+    const title = draft?.trim();
+    setDraft(undefined);
+    if (title && title !== log.titleAr) void renameWorkout(log.id, title);
+  };
+  return (
+    <input
+      type="text"
+      aria-label="اسم التمرينة"
+      autoComplete="off"
+      enterKeyHint="done"
+      maxLength={40}
+      value={draft ?? log.titleAr}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={save}
+      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+      className="min-h-12 w-full min-w-0 rounded-xl border border-line bg-surface px-3 text-lg font-bold outline-none focus:border-accent"
+    />
+  );
+}
+
+export function ActiveWorkoutPage() {
+  const status = useWorkouts((state) => state.status);
+  const active = useWorkouts(selectActive);
+  if (status === 'loading') return null;
+  if (!active) return <Navigate to="/workout" replace />;
+  return <ActiveWorkout key={active.id} log={active} />;
+}
+
+function ActiveWorkout({ log }: { log: WorkoutLog }) {
+  const navigate = useNavigate();
+  const notice = useWorkouts((state) => state.notice);
+  const exercises = useExercises((state) => state.exercises);
+  const profile = useProfile((state) => state.profile);
+  const painReports = usePainReports(log.date);
+  const [sheet, setSheet] = useState<'picker' | 'finish' | 'discard'>();
+  /** `null` when all are folded. Before any tap, the first exercise with work left is open. */
+  const [opened, setOpened] = useState<string | null>();
+
+  const exerciseMap = useMemo(() => new Map(exercises.map((exercise) => [exercise.id, exercise])), [exercises]);
+  const hasSets = log.exercises.some(({ sets }) => sets.some(isCompleted));
+  const unfinished = log.exercises.find(({ sets }) => sets.some((set) => !isCompleted(set)));
+  const openId = opened === undefined ? (unfinished ?? log.exercises.at(-1))?.exerciseId : opened;
+
+  // Folding the previous card moves everything below it, so the one just opened is brought back up.
+  // A new card may render a moment after it was opened, so its arrival counts too.
+  const openedIsShown = log.exercises.some(({ exerciseId }) => exerciseId === opened);
+  useEffect(() => {
+    if (!opened || !openedIsShown) return;
+    void document.getElementById(sessionExerciseId(opened))?.scrollIntoView({ block: 'start' });
+  }, [opened, openedIsShown]);
+
+  if (!painReports) return null; // A few milliseconds. Sets must not look open under a red flag.
+
+  const add = async (exercise: Exercise) => {
+    if (await openWithExercise(exercise, profile?.estimated1RM)) setOpened(exercise.id);
+  };
+  const finish = () => {
+    if (hasSets) setSheet('finish');
+    else setNotice({ kind: 'error', text: 'سجّل مجموعة واحدة على الأقل الأول، أو الغي التمرينة من تحت.' });
+  };
+  const closeSheet = () => setSheet(undefined);
+
+  return (
+    <>
+      <div className="space-y-3">
+        <div className="space-y-2">
+          <TitleField log={log} />
+          <div className="flex items-center gap-3 px-1">
+            <ElapsedClock startedAt={log.startedAt} />
+            <span className="text-sm text-ink-muted">الأوزان بالـ{UNIT_LABELS[profile?.unit ?? 'kg']}</span>
+            <button
+              type="button"
+              onClick={finish}
+              className="ms-auto min-h-11 rounded-xl border border-line px-4 font-semibold active:bg-surface-raised"
+            >
+              إنهاء
+            </button>
+          </div>
+        </div>
+
+        <SessionTools />
+
+        {log.exercises.map((logged) => (
+          <SessionExercise
+            key={logged.exerciseId}
+            log={log}
+            logged={logged}
+            exercise={exerciseMap.get(logged.exerciseId)}
+            profile={profile}
+            redFlags={painReports.filter(
+              ({ isRedFlag, relatedExerciseId }) => isRedFlag && relatedExerciseId === logged.exerciseId,
+            )}
+            expanded={openId === logged.exerciseId}
+            onToggle={() => setOpened(openId === logged.exerciseId ? null : logged.exerciseId)}
+          />
+        ))}
+
+        {log.exercises.length === 0 && (
+          <p className="rounded-2xl border border-line bg-surface p-4 leading-relaxed text-ink-muted">
+            ابدأ بأول تمرينة، وكل مجموعة تسجلها بتتحفظ على طول حتى لو الموبايل قفل.
+          </p>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setSheet('picker')}
+          className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-lg font-semibold text-on-accent active:opacity-80"
+        >
+          <Plus aria-hidden className="size-6" />
+          ضيف تمرينة
+        </button>
+        {hasSets && (
+          <button
+            type="button"
+            onClick={finish}
+            className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl border border-line px-4 text-lg font-semibold active:bg-surface-raised"
+          >
+            <Flag aria-hidden className="size-5" />
+            إنهاء التمرينة
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setSheet('discard')}
+          className="min-h-11 px-1 text-sm font-medium text-ink-muted underline underline-offset-4"
+        >
+          الغي التمرينة
+        </button>
+      </div>
+
+      {sheet === 'picker' && (
+        <ExercisePicker
+          addedIds={log.exercises.map(({ exerciseId }) => exerciseId)}
+          onPick={(exercise) => void add(exercise)}
+          onClose={closeSheet}
+        />
+      )}
+      {sheet === 'finish' && (
+        <FinishSheet
+          log={log}
+          exerciseMap={exerciseMap}
+          profile={profile}
+          painReports={painReports.filter(({ relatedExerciseId }) =>
+            log.exercises.some(({ exerciseId }) => exerciseId === relatedExerciseId),
+          )}
+          onClose={closeSheet}
+          onFinished={() => void navigate('/workout', { replace: true })}
+        />
+      )}
+      {sheet === 'discard' && (
+        <ConfirmSheet
+          title="تلغي التمرينة؟"
+          confirmLabel="الغيها"
+          cancelLabel="كمّل التمرينة"
+          onConfirm={() => {
+            stopRest();
+            void deleteWorkout(log.id);
+          }}
+          onClose={closeSheet}
+        >
+          كل المجموعات اللي سجلتها في التمرينة دي هتتمسح، ومش هترجع.
+        </ConfirmSheet>
+      )}
+      <Toast notice={notice} onClose={clearNotice} />
+    </>
+  );
+}

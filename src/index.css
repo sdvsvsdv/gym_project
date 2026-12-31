@@ -39,6 +39,7 @@
   :root {
     --nav-height: 4rem;
     --header-height: 3.5rem;
+    --dock-height: 0rem; /* the rest timer, while it is on screen */
   }
 
   html {

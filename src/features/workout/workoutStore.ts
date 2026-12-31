@@ -1,0 +1,317 @@
+import { liveQuery } from 'dexie';
+import { create } from 'zustand';
+import type { Notice } from '../../components/Toast.tsx';
+import { db } from '../../db/database.ts';
+import type {
+  Exercise,
+  LoggedExercise,
+  LoggedSet,
+  PainArea,
+  PainReport,
+  UserProfile,
+  WorkoutLog,
+  WorkoutPrefs,
+} from '../../db/types.ts';
+import { isPainRedFlag } from '../../engine/coachRules.ts';
+import {
+  isCompleted,
+  lastPerformance,
+  mergeSet,
+  reference1RM,
+  sessionEnd,
+  withoutPlannedSets,
+  type SetChanges,
+} from '../../engine/workoutMath.ts';
+import { toISODate } from '../../utils/dates.ts';
+import { logDay } from '../dashboard/attendanceStore.ts';
+
+export const DEFAULT_PREFS: WorkoutPrefs = {
+  restSec: 120,
+  autoRest: true,
+  sound: true,
+  keepAwake: false,
+  effortScale: 'rpe',
+};
+
+interface WorkoutState {
+  /** `unavailable`: storage is blocked or silent, so nothing can be logged. */
+  status: 'loading' | 'ready' | 'unavailable';
+  /** Every session, newest first. The one in progress has no `endedAt`. */
+  logs: readonly WorkoutLog[];
+  prefs: WorkoutPrefs;
+  /** Result of the last action, shown by whichever workout screen is open. */
+  notice: Notice | null;
+}
+
+/** Live copy of the `workoutLogs` table. Dexie stays the source of truth: write with the functions below. */
+export const useWorkouts = create<WorkoutState>(() => ({
+  status: 'loading',
+  logs: [],
+  prefs: DEFAULT_PREFS,
+  notice: null,
+}));
+
+export const isActive = (log: WorkoutLog) => log.endedAt === undefined;
+export const selectActive = ({ logs }: WorkoutState) => logs.find(isActive);
+export const setNotice = (notice: Notice | null) => useWorkouts.setState({ notice });
+export const clearNotice = () => setNotice(null);
+
+const OPEN_TIMEOUT_MS = 3000;
+
+export function watchWorkouts(databaseReady: Promise<void>): void {
+  const giveUp = () => useWorkouts.setState({ status: 'unavailable' });
+  const timer = setTimeout(giveUp, OPEN_TIMEOUT_MS);
+  databaseReady.then(
+    () => {
+      liveQuery(() => db.workoutLogs.orderBy('startedAt').reverse().toArray()).subscribe({
+        next: (logs) => {
+          clearTimeout(timer);
+          useWorkouts.setState({ status: 'ready', logs });
+        },
+        error: giveUp,
+      });
+      liveQuery(() => db.settings.get('app')).subscribe({
+        next: (settings) => useWorkouts.setState({ prefs: settings?.workoutPrefs ?? DEFAULT_PREFS }),
+        error: (error: unknown) => console.warn(error),
+      });
+    },
+    () => {
+      clearTimeout(timer);
+      giveUp();
+    },
+  );
+}
+
+/** Runs one write. A failure becomes a message on screen, and `undefined` here. */
+async function attempt<T>(write: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await write();
+  } catch (error) {
+    console.warn(error);
+    setNotice({ kind: 'error', text: 'آخر حاجة عملتها ماتحفظتش. جرّب تاني.' });
+    return undefined;
+  }
+}
+
+export const savePrefs = (changes: Partial<WorkoutPrefs>) =>
+  attempt(() => db.settings.update('app', { workoutPrefs: { ...useWorkouts.getState().prefs, ...changes } }));
+
+// --- Session ---
+
+const newSet = (from?: Pick<LoggedSet, 'weight' | 'reps'>): LoggedSet => ({
+  setId: crypto.randomUUID(),
+  weight: from?.weight ?? 0,
+  reps: from?.reps ?? 0,
+});
+
+/** Starts a session, or returns the one already in progress. Resolves to its id. */
+export async function startWorkout(): Promise<string | undefined> {
+  const log = await attempt(() =>
+    db.transaction('rw', db.workoutLogs, async () => {
+      const open = await db.workoutLogs.filter(isActive).first();
+      if (open) return open;
+      const now = new Date();
+      const started: WorkoutLog = {
+        id: crypto.randomUUID(),
+        date: toISODate(now),
+        titleAr: 'تمرينة حرة',
+        startedAt: now.toISOString(),
+        exercises: [],
+      };
+      await db.workoutLogs.add(started);
+      return started;
+    }),
+  );
+  if (!log) return undefined;
+  // The live query answers a moment later, and the session screen must not open to nothing.
+  useWorkouts.setState(({ logs }) => (logs.some(({ id }) => id === log.id) ? {} : { logs: [log, ...logs] }));
+  return log.id;
+}
+
+/**
+ * Edits the session in progress inside one transaction, so quick taps cannot overwrite each other.
+ * Resolves to `false` when nothing was saved.
+ */
+async function editSession(logId: string, edit: (log: WorkoutLog) => WorkoutLog): Promise<boolean> {
+  const saved = await attempt(() =>
+    db.transaction('rw', db.workoutLogs, async () => {
+      const log = await db.workoutLogs.get(logId);
+      if (!log || !isActive(log)) return false;
+      await db.workoutLogs.put(edit(log));
+      return true;
+    }),
+  );
+  return saved === true;
+}
+
+const editExercise = (logId: string, exerciseId: string, edit: (exercise: LoggedExercise) => LoggedExercise) =>
+  editSession(logId, (log) => ({
+    ...log,
+    exercises: log.exercises.map((exercise) => (exercise.exerciseId === exerciseId ? edit(exercise) : exercise)),
+  }));
+
+export const renameWorkout = (logId: string, titleAr: string) => editSession(logId, (log) => ({ ...log, titleAr }));
+
+/** Adds an exercise with one planned set. `from` fills it in, usually with last time's numbers. */
+const addExercise = (
+  logId: string,
+  exerciseId: string,
+  from: Pick<LoggedSet, 'weight' | 'reps'> | undefined,
+  ref1RMKg: number | undefined,
+) =>
+  editSession(logId, (log) =>
+    log.exercises.some((exercise) => exercise.exerciseId === exerciseId)
+      ? log
+      : { ...log, exercises: [...log.exercises, { exerciseId, sets: [mergeSet(newSet(from), {}, ref1RMKg)] }] },
+  );
+
+/** Adds an exercise to the session in progress, starting one when there is none. */
+export async function openWithExercise(
+  exercise: Exercise,
+  estimated1RM: UserProfile['estimated1RM'] | undefined,
+): Promise<boolean> {
+  const logId = await startWorkout();
+  if (!logId) return false;
+  const { logs } = useWorkouts.getState();
+  const last = lastPerformance(logs, exercise.id)?.sets[0];
+  return addExercise(logId, exercise.id, last, reference1RM(exercise, estimated1RM, logs)?.kg);
+}
+
+export const removeExercise = (logId: string, exerciseId: string) =>
+  editSession(logId, (log) => ({
+    ...log,
+    exercises: log.exercises.filter((exercise) => exercise.exerciseId !== exerciseId),
+  }));
+
+// --- Sets. `ref1RMKg` is what `%1RM` is measured against. ---
+
+export const addSet = (logId: string, exerciseId: string, ref1RMKg: number | undefined) =>
+  editExercise(logId, exerciseId, (exercise) => ({
+    ...exercise,
+    sets: [...exercise.sets, mergeSet(newSet(exercise.sets.at(-1)), {}, ref1RMKg)],
+  }));
+
+/** `change` receives the stored set, so repeated taps on `+` add up. */
+export const updateSet = (
+  logId: string,
+  exerciseId: string,
+  setId: string,
+  change: (set: LoggedSet) => SetChanges,
+  ref1RMKg: number | undefined,
+) =>
+  editExercise(logId, exerciseId, (exercise) => ({
+    ...exercise,
+    sets: exercise.sets.map((set) => (set.setId === setId ? mergeSet(set, change(set), ref1RMKg) : set)),
+  }));
+
+export const removeSet = (logId: string, exerciseId: string, setId: string) =>
+  editExercise(logId, exerciseId, (exercise) => ({
+    ...exercise,
+    sets: exercise.sets.filter((set) => set.setId !== setId),
+  }));
+
+/** Applies a coach suggestion to the next planned set, adding one when all are done. */
+export const adjustNextSet = (
+  logId: string,
+  exerciseId: string,
+  changes: Pick<SetChanges, 'weight' | 'reps'>,
+  ref1RMKg: number | undefined,
+) =>
+  editExercise(logId, exerciseId, (exercise) => {
+    const next = exercise.sets.find((set) => !isCompleted(set));
+    const adjusted = mergeSet(next ?? newSet(exercise.sets.at(-1)), changes, ref1RMKg);
+    return {
+      ...exercise,
+      sets: next ? exercise.sets.map((set) => (set === next ? adjusted : set)) : [...exercise.sets, adjusted],
+    };
+  });
+
+// --- Feelings and pain ---
+
+export const setFeeling = (logId: string, exerciseId: string, feelingTag: LoggedExercise['feelingTag']) =>
+  editExercise(logId, exerciseId, ({ feelingTag: _, discomfortArea, ...exercise }) => ({
+    ...exercise,
+    ...(feelingTag && { feelingTag }),
+    ...(feelingTag === 'pain' && discomfortArea && { discomfortArea }),
+  }));
+
+export interface PainAnswers {
+  symptomType: PainReport['symptomType'];
+  area: PainArea;
+  severity: PainReport['severity'];
+}
+
+/** Saves the triage and marks the exercise in one step: a report never exists without its mark. */
+export async function reportPain(logId: string, exerciseId: string, answers: PainAnswers): Promise<boolean> {
+  const isRedFlag = isPainRedFlag(answers.symptomType, answers.severity);
+  const saved = await attempt(() =>
+    db.transaction('rw', db.workoutLogs, db.painReports, async () => {
+      await db.painReports.add({
+        id: crypto.randomUUID(),
+        date: toISODate(new Date()),
+        ...answers,
+        isRedFlag,
+        relatedExerciseId: exerciseId,
+        actionTakenAr: isRedFlag ? 'وقف التمرينة' : 'كمّل بحذر',
+      });
+      const marked = await editExercise(logId, exerciseId, (exercise) => ({
+        ...exercise,
+        feelingTag: 'pain',
+        discomfortArea: answers.area,
+      }));
+      if (!marked) throw new Error('Session is no longer open');
+      return true;
+    }),
+  );
+  return saved === true;
+}
+
+/** For a report made by mistake. */
+export async function withdrawPainReports(logId: string, exerciseId: string, reportIds: string[]): Promise<void> {
+  await attempt(() =>
+    db.transaction('rw', db.workoutLogs, db.painReports, async () => {
+      await db.painReports.bulkDelete(reportIds);
+      if (!(await setFeeling(logId, exerciseId, undefined))) throw new Error('Session is no longer open');
+    }),
+  );
+}
+
+// --- Finishing ---
+
+export interface FinishDetails {
+  sessionRpe?: number | undefined;
+  cnsLoadScore: number;
+  debriefAr: string;
+  markTrained: boolean;
+}
+
+export async function finishWorkout(logId: string, details: FinishDetails): Promise<boolean> {
+  const { sessionRpe, cnsLoadScore, debriefAr, markTrained } = details;
+  const saved = await attempt(() =>
+    db.transaction('rw', db.workoutLogs, db.attendanceLog, async () => {
+      const log = await db.workoutLogs.get(logId);
+      if (!log) throw new Error(`Unknown workout ${logId}`);
+      await db.workoutLogs.put({
+        ...log,
+        exercises: withoutPlannedSets(log.exercises),
+        endedAt: sessionEnd(log, new Date()),
+        cnsLoadScore,
+        ...(sessionRpe !== undefined && { sessionRpe }),
+        ...(debriefAr && { debriefAr }),
+      });
+      if (markTrained) await logDay(log.date, { status: 'trained' });
+      return true;
+    }),
+  );
+  if (saved) setNotice({ kind: 'success', text: 'عاش! التمرينة اتحفظت.' });
+  return saved === true;
+}
+
+export async function deleteWorkout(logId: string): Promise<boolean> {
+  const done = await attempt(async () => {
+    await db.workoutLogs.delete(logId);
+    return true;
+  });
+  if (done) setNotice({ kind: 'success', text: 'التمرينة اتمسحت.' });
+  return done === true;
+}

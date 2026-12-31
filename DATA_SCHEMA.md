@@ -198,7 +198,7 @@ export interface LoggedSet {
   computedE1RM?: number;
   percent1RM?: number;
   isWarmup?: boolean;
-  completedAt: ISOTimestamp;
+  completedAt?: ISOTimestamp;  // Missing while the set is still planned. Finished logs keep only completed sets
 }
 
 export interface LoggedExercise {
@@ -387,6 +387,14 @@ export interface AICacheEntry {
   hitCount: number;
 }
 
+export interface WorkoutPrefs {
+  restSec: number;             // Default rest between working sets
+  autoRest: boolean;           // Start resting when a working set is completed
+  sound: boolean;              // Soft beep when the rest ends
+  keepAwake: boolean;          // Screen stays on during a session
+  effortScale: 'rpe' | 'rir';  // Scale the logger asks for. Both are always stored
+}
+
 export interface AppSettings {
   id: 'app';
   aiProxyUrl?: string;         // Cloudflare Worker endpoint URL
@@ -396,6 +404,7 @@ export interface AppSettings {
   voiceInputEnabled: boolean;
   darkMode: boolean;
   lastBackupAt?: ISOTimestamp;
+  workoutPrefs?: WorkoutPrefs;
   schemaVersion: number;
 }
 ```

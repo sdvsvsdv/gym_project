@@ -4,10 +4,16 @@ import { DashboardPage } from '../features/dashboard/DashboardPage.tsx';
 import { FirstRunGate } from '../features/onboarding/FirstRunGate.tsx';
 import { WorkoutPage } from '../features/workout/WorkoutPage.tsx';
 import { AppShell } from './AppShell.tsx';
-import { EDIT_PROFILE_PATH, EXERCISES_PATH, NEW_EXERCISE_PATH, SETTINGS_PATH } from './navigation.ts';
+import {
+  ACTIVE_WORKOUT_PATH,
+  EDIT_PROFILE_PATH,
+  EXERCISES_PATH,
+  NEW_EXERCISE_PATH,
+  SETTINGS_PATH,
+} from './navigation.ts';
 import { ScreenBoundary } from './ScreenBoundary.tsx';
 
-// The two tabs used in the gym ship with the app. The rest load on first visit; the service
+// The first two tabs ship with the app. The rest load on first visit; the service
 // worker stores every file up front, so they open offline too.
 const ExerciseLibraryPage = lazy(async () => ({
   default: (await import('../features/exercises/ExerciseLibraryPage.tsx')).ExerciseLibraryPage,
@@ -17,6 +23,9 @@ const ExerciseDetailPage = lazy(async () => ({
 }));
 const ExerciseFormPage = lazy(async () => ({
   default: (await import('../features/exercises/ExerciseFormPage.tsx')).ExerciseFormPage,
+}));
+const ActiveWorkoutPage = lazy(async () => ({
+  default: (await import('../features/workout/ActiveWorkoutPage.tsx')).ActiveWorkoutPage,
 }));
 const GuidesPage = lazy(async () => ({ default: (await import('../features/guides/GuidesPage.tsx')).GuidesPage }));
 const NutritionPage = lazy(async () => ({
@@ -45,6 +54,7 @@ export function App() {
         >
           <Route path="/" element={<DashboardPage />} />
           <Route path="/workout" element={<WorkoutPage />} />
+          <Route path={ACTIVE_WORKOUT_PATH} element={<ActiveWorkoutPage />} />
           <Route path="/programs" element={<ProgramsPage />} />
           <Route path="/nutrition" element={<NutritionPage />} />
           <Route path="/guides" element={<GuidesPage />} />

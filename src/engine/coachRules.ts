@@ -1,6 +1,17 @@
-import type { AttendanceEntry, CoachActionChip, ISODate, UserProfile } from '../db/types.ts';
+import type {
+  AttendanceEntry,
+  CoachActionChip,
+  ISODate,
+  LoggedExercise,
+  LoggedSet,
+  PainReport,
+  UserProfile,
+  WorkoutLog,
+} from '../db/types.ts';
 import { addDays, weekdayOf } from '../utils/dates.ts';
+import { fromKg, toKg, type WeightUnit } from '../utils/numbers.ts';
 import { computeAttendanceStats } from './attendance.ts';
+import { cnsTier, sessionTotals, topE1RM, type CnsTier } from './workoutMath.ts';
 
 export { computeAttendanceStats } from './attendance.ts';
 
@@ -267,4 +278,229 @@ export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
     }),
     actions,
   };
+}
+
+// --- During a workout ---
+
+export type FeelingChip = 'too_heavy' | 'easy' | 'busy' | 'tightness' | 'pain';
+
+const RED_FLAG_SYMPTOMS: ReadonlySet<PainReport['symptomType']> = new Set([
+  'sharp_pain',
+  'numbness',
+  'instability',
+  'pop_swelling',
+]);
+
+/**
+ * TRAINING_RULES.md section 9. Every `PainArea` is a joint or the spine, so severity alone is enough.
+ * A strict yes or no: nothing in the app may soften it.
+ */
+export function isPainRedFlag(symptomType: PainReport['symptomType'] | undefined, severity: number | undefined): boolean {
+  return (symptomType !== undefined && RED_FLAG_SYMPTOMS.has(symptomType)) || (severity ?? 0) >= 4;
+}
+
+export interface MidSetInput {
+  feeling: FeelingChip;
+  tone?: UserProfile['preferredTone'] | undefined;
+  unit: WeightUnit;
+  exerciseId: string;
+  /** The set the feeling is about. Missing before the first one. */
+  lastSet?: Pick<LoggedSet, 'weight' | 'reps'> | undefined;
+  hasSwaps: boolean;
+  /** Pain only: the answers of the triage, as far as they are filled in. */
+  symptomType?: PainReport['symptomType'] | undefined;
+  severity?: number | undefined;
+}
+
+export interface MidSetReply {
+  /** `stop` is the red flag banner. Nothing else may use it. */
+  kind: 'tip' | 'stop';
+  titleAr: string;
+  linesAr: string[];
+  actions: CoachActionChip[];
+}
+
+const unitLabel = (unit: WeightUnit) => (unit === 'kg' ? 'كجم' : 'رطل');
+const LOAD_STEP: Record<WeightUnit, number> = { kg: 2.5, lb: 5 };
+
+/** `payload` holds absolute values for the next set, so tapping twice changes nothing more. */
+const adjustLoad = (labelAr: string, payload: { weightKg?: number; reps?: number }): CoachActionChip => ({
+  labelAr,
+  type: 'ADJUST_LOAD',
+  payload,
+});
+
+/** A loadable weight 5 to 10% lighter. `undefined` when plates cannot land in that range. */
+function lighterWeight(weight: number, step: number): number | undefined {
+  const target = Math.floor((weight * 0.95) / step + 1e-6) * step;
+  return target > 0 && target >= weight * 0.9 - 1e-6 ? target : undefined;
+}
+
+/** Instant answer to a feeling chip. Short enough to read between two sets. */
+export function getMidSetCoachReply(input: MidSetInput): MidSetReply {
+  const { feeling, unit, exerciseId, lastSet, hasSwaps } = input;
+  const say: Say = (buddy, brief) => (input.tone === 'concise_pro' ? brief : buddy);
+  const step = LOAD_STEP[unit];
+  const weight = fromKg(lastSet?.weight ?? 0, unit);
+  const reps = lastSet?.reps ?? 0;
+  const exercisePage = `/exercises/${encodeURIComponent(exerciseId)}`;
+  const swaps = hasSwaps ? [openScreen('شوف البدايل', exercisePage)] : [];
+
+  switch (feeling) {
+    case 'too_heavy': {
+      const lighter = lighterWeight(weight, step);
+      return {
+        kind: 'tip',
+        titleAr: say('ولا يهمك، ننزّل شوية.', 'نزّل الحمل.'),
+        linesAr: [
+          lighter !== undefined
+            ? `نزّل من 5 لـ 10% في المجموعة الجاية: حوالي ${lighter} ${unitLabel(unit)}.`
+            : weight > 0
+              ? 'نزّل لأقرب وزن أخف متاح، أو قلل عدتين.'
+              : 'قلل عدتين تلاتة، أو خد راحة أطول.',
+          say('أو شيل مجموعة من اللي باقي. عدات نضيفة أهم من رقم على البار.', 'أو قلل مجموعة. الأولوية للتكنيك.'),
+        ],
+        actions: [
+          ...(lighter !== undefined
+            ? [adjustLoad(`خليها ${lighter} ${unitLabel(unit)}`, { weightKg: toKg(lighter, unit) })]
+            : []),
+          ...(lighter === undefined && reps > 3 ? [adjustLoad(`خليها ${reps - 2} عدات`, { reps: reps - 2 })] : []),
+        ],
+      };
+    }
+    case 'easy': {
+      const heavier = Math.round((weight + step) * 100) / 100;
+      return {
+        kind: 'tip',
+        titleAr: say('حلو! جسمك جاهز لأكتر.', 'زوّد الحمل.'),
+        linesAr: [
+          weight > 0
+            ? `المجموعة الجاية زوّد ${step} ${unitLabel(unit)}، أو عدة لعدتين بنفس الوزن.`
+            : 'المجموعة الجاية زوّد عدة لعدتين.',
+          say('بس الفورم يفضل زي ما هو. لو اتكسر، ارجع للوزن ده.', 'بشرط ثبات التكنيك.'),
+        ],
+        actions: [
+          ...(weight > 0
+            ? [adjustLoad(`خليها ${heavier} ${unitLabel(unit)}`, { weightKg: toKg(heavier, unit) })]
+            : []),
+          ...(reps > 0 ? [adjustLoad(`خليها ${reps + 1} عدات`, { reps: reps + 1 })] : []),
+        ],
+      };
+    }
+    case 'busy':
+      return {
+        kind: 'tip',
+        titleAr: say('عادي، الجيم كله هنا النهارده.', 'الجهاز مشغول.'),
+        linesAr: [
+          say('اسأل اللي عليه فاضله كام مجموعة، وممكن تبدّلوا سوا.', 'اسأل فاضل كام مجموعة، أو بدّلوا سوا.'),
+          hasSwaps
+            ? 'أو خد بديل من صفحة التمرينة وضيفه لتمرينتك من هناك. التبديل بضغطة واحدة جاي في التحديث الجاي.'
+            : 'أو العب تمرينة تانية وارجعلها. التبديل بضغطة واحدة جاي في التحديث الجاي.',
+        ],
+        actions: swaps,
+      };
+    case 'tightness':
+      return {
+        kind: 'tip',
+        titleAr: say('استنى، نهدّيها.', 'خفف وراجع الوضع.'),
+        linesAr: [
+          'خد دقيقة حركة خفيفة من غير وزن، وراجع مسكتك ووقفتك في صفحة التمرينة.',
+          say(
+            'كمّل بوزن أخف ونزول بطيء. لو الشد زاد، وقّف التمرينة أو خد بديل مسنود.',
+            'كمّل أخف وبنزول بطيء. لو زاد، وقّف أو خد بديل مسنود.',
+          ),
+          'لو ده وجع مش شد، دوس «حاسس بوجع».',
+        ],
+        actions: [openScreen(hasSwaps ? 'التكنيك والبدايل' : 'راجع التكنيك', exercisePage)],
+      };
+    case 'pain':
+      return isPainRedFlag(input.symptomType, input.severity)
+        ? {
+            kind: 'stop',
+            titleAr: 'وقّف التمرينة دي دلوقتي',
+            // Same words in every tone: safety text is not a matter of style.
+            linesAr: [
+              'العلامات دي مش تعب تمرين عادي. ماتكملش عليها، وماتجربش وزن أخف.',
+              'نزّل الحمل بهدوء وريّح المكان، ومن غير إطالة قوية.',
+              'لو الألم مستمر أو بيزيد، اكشف عند دكتور أو أخصائي علاج طبيعي. لو في تنميل أو ضعف أو ورم، ماتستناش.',
+            ],
+            actions: [],
+          }
+        : {
+            kind: 'tip',
+            titleAr: say('خلينا نتطمن الأول.', 'تقييم سريع.'),
+            linesAr: [
+              'لو خفيف: وقّف لحظة، راجع مسكتك ووقفتك، وكمّل أخف بمدى مريح أو بديل مسنود.',
+              'لو زاد أو بقى حاد، وقّف التمرينة على طول.',
+            ],
+            actions: swaps,
+          };
+  }
+}
+
+/** Arabic counting: مجموعة واحدة، مجموعتين، 3 مجموعات، 11 مجموعة. */
+export function setsLabel(count: number): string {
+  if (count === 0) return 'مفيش مجموعات';
+  if (count === 1) return 'مجموعة واحدة';
+  if (count === 2) return 'مجموعتين';
+  const lastTwo = count % 100;
+  return `${count} ${lastTwo >= 3 && lastTwo <= 10 ? 'مجموعات' : 'مجموعة'}`;
+}
+
+export const CNS_TIER_LABELS: Record<CnsTier, string> = { light: 'خفيف', moderate: 'متوسط', heavy: 'تقيل' };
+
+export interface DebriefContext {
+  tone?: UserProfile['preferredTone'] | undefined;
+  unit: WeightUnit;
+  cnsLoad: number;
+  /** Best e1RM of the session that beat an earlier one. */
+  record?: { nameAr: string; e1RMKg: number } | undefined;
+  hadPain: boolean;
+  hadRedFlag: boolean;
+  hadTweak: boolean;
+}
+
+/** Best improvement over an earlier e1RM. A first session has nothing to beat, so it sets no record. */
+export function findRecord(
+  exercises: readonly LoggedExercise[],
+  previousBest: (exerciseId: string) => number | undefined,
+): { exerciseId: string; e1RMKg: number } | undefined {
+  let record: { exerciseId: string; e1RMKg: number; gain: number } | undefined;
+  for (const { exerciseId, sets } of exercises) {
+    const best = topE1RM(sets);
+    const before = previousBest(exerciseId);
+    if (best === undefined || before === undefined || best <= before) continue;
+    const gain = best / before;
+    if (!record || gain > record.gain) record = { exerciseId, e1RMKg: best, gain };
+  }
+  return record && { exerciseId: record.exerciseId, e1RMKg: record.e1RMKg };
+}
+
+/** Closing words of a session. Saved with the log, and the user may edit them. */
+export function buildPostWorkoutDebrief(log: Pick<WorkoutLog, 'exercises'>, context: DebriefContext): string {
+  const { unit, cnsLoad, record, hadPain, hadRedFlag, hadTweak } = context;
+  const say: Say = (buddy, brief) => (context.tone === 'concise_pro' ? brief : buddy);
+  const { workingSets, volumeKg } = sessionTotals(log.exercises);
+  const volume = Math.round(fromKg(volumeKg, unit)).toLocaleString('en-US');
+  const tier = cnsTier(cnsLoad);
+  const total = volumeKg > 0 ? `${setsLabel(workingSets)} بحجم ${volume} ${unitLabel(unit)}` : setsLabel(workingSets);
+
+  return [
+    say(`عاش! خلّصت ${total}.`, `الإجمالي: ${total}.`),
+    record &&
+      say(
+        `رقم جديد في ${record.nameAr}: e1RM حوالي ${Math.round(fromKg(record.e1RMKg, unit))} ${unitLabel(unit)}!`,
+        `أعلى e1RM في ${record.nameAr}: ${Math.round(fromKg(record.e1RMKg, unit))} ${unitLabel(unit)}.`,
+      ),
+    `الحمل العصبي ${CNS_TIER_LABELS[tier]}${tier === 'heavy' ? '، فخلي بكرة راحة أو تمرينة خفيفة' : ''}.`,
+    hadRedFlag
+      ? 'سجّلت وجع محتاج اهتمام: ماترجعش للتمرينة دي قبل ما تتطمن، ولو مستمر اكشف عند دكتور.'
+      : hadPain
+        ? 'خد بالك من المكان اللي ضايقك، ولو فضل موجود خفف المرة الجاية.'
+        : hadTweak
+          ? 'غيّرت حاجة في التكنيك؟ اكتب كانت مريحة قد إيه.'
+          : say('كُل كويس ونام بدري.', 'اهتم بالأكل والنوم.'),
+  ]
+    .filter(Boolean)
+    .join(' ');
 }

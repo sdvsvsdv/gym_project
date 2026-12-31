@@ -13,6 +13,7 @@ import { BIG3_LABELS, EQUIPMENT_LABELS } from '../../config/profileOptions.ts';
 import { deleteCustomExercise, useExercises } from '../../db/exerciseStore.ts';
 import type { Exercise } from '../../db/types.ts';
 import { safeHttpUrl, siteName } from '../../utils/urls.ts';
+import { TrainThisButton } from '../workout/components/TrainThisButton.tsx';
 import { DeleteSheet } from './components/DeleteSheet.tsx';
 import { ExerciseCard } from './components/ExerciseCard.tsx';
 import { ExerciseVisual } from './components/ExerciseVisual.tsx';
@@ -142,6 +143,7 @@ function ExerciseDetail({ exercise, library }: { exercise: Exercise; library: re
         </header>
 
         <ExerciseVisual exercise={exercise} />
+        <TrainThisButton exercise={exercise} />
 
         {sourceUrl && (
           <a

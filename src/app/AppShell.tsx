@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { CoachFab } from '../features/coach/CoachFab.tsx';
+import { useDockVisible, WorkoutDock } from '../features/workout/components/WorkoutDock.tsx';
 import { AppHeader } from './AppHeader.tsx';
 import { BottomNav } from './BottomNav.tsx';
 import { screenTitle } from './navigation.ts';
@@ -33,18 +34,23 @@ function useScrollPosition() {
 export function AppShell() {
   const { pathname } = useLocation();
   useScrollPosition();
+  const dockVisible = useDockVisible();
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-canvas sm:border-x sm:border-line">
+    <div
+      style={dockVisible ? ({ '--dock-height': '4rem' } as CSSProperties) : undefined}
+      className="mx-auto flex min-h-dvh max-w-md flex-col bg-canvas sm:border-x sm:border-line"
+    >
       <AppHeader title={screenTitle(pathname)} />
       <UpdateToast />
       {/* Bottom padding clears the nav (4rem) and the coach button (3.5rem + gaps). */}
-      <main className="flex-1 px-4 pt-4 pb-[calc(var(--nav-height)+env(safe-area-inset-bottom)+6rem)]">
+      <main className="flex-1 px-4 pt-4 pb-[calc(var(--nav-height)+var(--dock-height)+env(safe-area-inset-bottom)+6rem)]">
         <ScreenBoundary>
           <Outlet />
         </ScreenBoundary>
       </main>
       <CoachFab />
+      <WorkoutDock />
       <BottomNav />
     </div>
   );

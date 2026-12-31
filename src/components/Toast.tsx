@@ -19,7 +19,7 @@ export function Toast({ notice, onClose }: { notice: Notice | null; onClose: () 
   return (
     <div
       role={notice?.kind === 'error' ? 'alert' : 'status'}
-      className="fixed inset-x-0 bottom-[calc(var(--nav-height)+env(safe-area-inset-bottom)+5.5rem)] z-20 mx-auto max-w-md px-4 empty:hidden"
+      className="fixed inset-x-0 bottom-[calc(var(--nav-height)+var(--dock-height)+env(safe-area-inset-bottom)+5.5rem)] z-20 mx-auto max-w-md px-4 empty:hidden"
     >
       {notice && (
         <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface-raised py-2 ps-4 pe-2 shadow-lg shadow-black/50">

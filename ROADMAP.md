@@ -21,7 +21,7 @@
   - Daily check-in card ("روحت الجيم النهارده ولا لأ؟" → trained / rest / missed / active recovery + quick 1–5 energy/sleep/soreness taps).
   - Smart missed-day handler (shift split forward gently or offer shortened session — zero guilt).
   - Offline rule-based Coach greeting summarizing today's session, warm-up focus, and fatigue state.
-- [ ] **1.3 Active Workout Logger + Feeling Chips:**
+- [x] **1.3 Active Workout Logger + Feeling Chips:**
   - Start today's workout (or quick freestyle session). Log `weight`, `reps`, `RPE/RIR`, auto-calc `e1RM` and `%1RM` where known.
   - Inline interactive **`?` mini-explainers** in Egyptian Arabic with a practical example for each of `RPE`, `RIR`, `e1RM`, and `%1RM`.
   - Rest timer with subtle vibration/sound alert + screen wake-lock (`navigator.wakeLock`) when supported.

@@ -7,10 +7,12 @@ interface CoachActionsProps {
   actions: readonly CoachActionChip[];
   /** Runs right before leaving for another screen. */
   onNavigate?: () => void;
+  /** Only screens with a set to change offer load suggestions. */
+  onAdjustLoad?: (payload: CoachActionChip['payload']) => void;
 }
 
 /** Tappable suggestions under a coach message. Types without a handler yet are left out. */
-export function CoachActions({ actions, onNavigate }: CoachActionsProps) {
+export function CoachActions({ actions, onNavigate, onAdjustLoad }: CoachActionsProps) {
   const navigate = useNavigate();
   const canLog = useAttendance((state) => state.status === 'ready');
   const [failed, setFailed] = useState(false);
@@ -23,6 +25,7 @@ export function CoachActions({ actions, onNavigate }: CoachActionsProps) {
         void navigate(route);
       };
     }
+    if (type === 'ADJUST_LOAD' && onAdjustLoad) return () => onAdjustLoad(payload);
     if (type === 'MARK_REST' && typeof date === 'string' && canLog) {
       return () => {
         setFailed(false);

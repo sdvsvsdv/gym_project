@@ -8,7 +8,7 @@ export function CoachFab() {
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--nav-height)+env(safe-area-inset-bottom)+1rem)] z-10 mx-auto flex max-w-md justify-end px-4">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--nav-height)+var(--dock-height)+env(safe-area-inset-bottom)+1rem)] z-10 mx-auto flex max-w-md justify-end px-4">
         <button
           type="button"
           aria-label="افتح الكوتش"

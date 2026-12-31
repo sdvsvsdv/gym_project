@@ -39,6 +39,8 @@
   - `RPE 7–8.5` (`70–85%`) → `1.0`
   - `RPE 9–9.5` (`86–94%`) → `1.3`
   - `RPE 10` (`>= 95%`) → `1.6`
+  - RPE wins when both are known. With neither, use `1.0`.
+  - Session tier (starting values, tune in 1.7): `< 20` light, `20–40` moderate, `> 40` heavy.
 - **Frequency & Recovery Warnings (3–6 days/week):**
   - **Direct + High-Overlap Guard:** Warn if the same muscle group gets **hard direct work (`RPE >= 8`) two consecutive days** (< 36–48h gap).
   - **CNS Back-to-Back Guard:** Warn if two consecutive sessions both exceed **High CNS threshold** (e.g., Heavy Squat + Heavy Deadlift or Heavy Deadlift + Max-Effort Row). Offer: shift order, drop 1 set, or swap second session's pull to a **Chest-Supported** variation!

@@ -1,0 +1,219 @@
+import { BookOpen, ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { exercisePath } from '../../../app/navigation.ts';
+import { ConfirmSheet } from '../../../components/Sheet.tsx';
+import type { Exercise, LoggedExercise, LoggedSet, PainReport, UserProfile, WorkoutLog } from '../../../db/types.ts';
+import { getMidSetCoachReply, setsLabel } from '../../../engine/coachRules.ts';
+import { isCompleted, lastPerformance, reference1RM, type SetChanges } from '../../../engine/workoutMath.ts';
+import { setLabels, setText, workingSetsOf } from '../format.ts';
+import { startRest, stopRest } from '../restTimer.ts';
+import {
+  addSet,
+  removeExercise,
+  removeSet,
+  savePrefs,
+  updateSet,
+  useWorkouts,
+  withdrawPainReports,
+} from '../workoutStore.ts';
+import { FeelingPanel } from './FeelingPanel.tsx';
+import { SetEditor } from './SetEditor.tsx';
+import { SetRow } from './SetRow.tsx';
+import { StopBanner } from './StopBanner.tsx';
+
+const LAST_SETS_SHOWN = 4;
+
+/** Element id, for scrolling to a card. */
+export const sessionExerciseId = (exerciseId: string) => `session-${exerciseId}`;
+
+interface SessionExerciseProps {
+  log: WorkoutLog;
+  logged: LoggedExercise;
+  /** Missing when a custom exercise was deleted. */
+  exercise: Exercise | undefined;
+  profile: UserProfile | undefined;
+  redFlags: readonly PainReport[];
+  expanded: boolean;
+  onToggle: () => void;
+}
+
+/** One exercise of the session in progress: its sets, last time's numbers and how it feels. */
+export function SessionExercise(props: SessionExerciseProps) {
+  const { log, logged, exercise, profile, redFlags, expanded, onToggle } = props;
+  const { logs, prefs } = useWorkouts();
+  const [picked, setPicked] = useState<string>();
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  /** Changes with every completed set, which clears advice about the previous one. */
+  const [round, setRound] = useState(0);
+
+  const unit = profile?.unit ?? 'kg';
+  const { exerciseId, sets } = logged;
+  const nameAr = exercise?.nameAr ?? 'تمرينة ممسوحة';
+  const reference = reference1RM(exercise, profile?.estimated1RM, logs);
+  const last = lastPerformance(logs, exerciseId);
+  const stopped = redFlags.length > 0;
+  const labels = setLabels(sets);
+  const openSet = stopped ? undefined : (sets.find(({ setId }) => setId === picked) ?? sets.find((set) => !isCompleted(set)));
+
+  const change = (setId: string, edit: (set: LoggedSet) => SetChanges) =>
+    void updateSet(log.id, exerciseId, setId, edit, reference?.kg);
+
+  const complete = (set: LoggedSet) => {
+    if (set.reps < 1) return setPicked(set.setId);
+    setPicked(undefined);
+    change(set.setId, () => ({ completedAt: new Date().toISOString() }));
+    setRound((current) => current + 1);
+    // Straight from the tap, which is what allows the beep later.
+    if (set.isWarmup) stopRest();
+    else if (prefs.autoRest) startRest(prefs.restSec, prefs.sound);
+  };
+
+  return (
+    <section
+      aria-label={nameAr}
+      id={sessionExerciseId(exerciseId)}
+      data-exercise={exerciseId}
+      className={`scroll-mt-[calc(var(--header-height)+env(safe-area-inset-top)+0.75rem)] rounded-2xl border bg-surface p-3 ${stopped ? 'border-danger/60' : 'border-line'}`}
+    >
+      <h3>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={onToggle}
+          className="flex min-h-12 w-full items-center gap-3 text-start"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg leading-snug font-bold wrap-anywhere">{nameAr}</span>
+            {exercise && (
+              <bdi dir="ltr" className="block text-end text-sm wrap-anywhere text-ink-muted">
+                {exercise.nameEn}
+              </bdi>
+            )}
+          </span>
+          <span className="shrink-0 text-sm text-ink-muted">{setsLabel(workingSetsOf(sets).length)}</span>
+          <ChevronDown aria-hidden className={`size-5 shrink-0 text-ink-muted ${expanded ? 'rotate-180' : ''}`} />
+        </button>
+      </h3>
+
+      {expanded && (
+        <div className="mt-2 space-y-3">
+          <div className="flex items-center gap-2 text-sm">
+            <p className="min-w-0 flex-1 leading-relaxed text-ink-muted">
+              {last ? (
+                <>
+                  آخر مرة:{' '}
+                  <bdi dir="ltr" className="font-medium text-ink tabular-nums">
+                    {last.sets
+                      .slice(0, LAST_SETS_SHOWN)
+                      .map((set) => setText(set, unit))
+                      .join(' · ')}
+                  </bdi>
+                </>
+              ) : (
+                'أول مرة تسجلها. ابدأ خفيف.'
+              )}
+            </p>
+            {exercise && (
+              <Link
+                to={exercisePath(exerciseId)}
+                aria-label={`شرح ${nameAr}`}
+                className="grid size-11 shrink-0 place-items-center rounded-xl border border-line text-ink active:bg-surface-raised"
+              >
+                <BookOpen aria-hidden className="size-5" />
+              </Link>
+            )}
+            <button
+              type="button"
+              aria-label={`شيل ${nameAr} من التمرينة`}
+              onClick={() => setConfirmRemove(true)}
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-line text-ink-muted active:bg-surface-raised"
+            >
+              <Trash2 aria-hidden className="size-5" />
+            </button>
+          </div>
+
+          {stopped && (
+            <div>
+              <StopBanner
+                reply={getMidSetCoachReply({ feeling: 'pain', unit, exerciseId, hasSwaps: false, severity: 5 })}
+              />
+              <button
+                type="button"
+                onClick={() => void withdrawPainReports(log.id, exerciseId, redFlags.map(({ id }) => id))}
+                className="min-h-11 text-sm font-medium text-ink-muted underline underline-offset-4"
+              >
+                سجّلت الوجع بالغلط
+              </button>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            {sets.map((set, i) =>
+              set === openSet ? (
+                <SetEditor
+                  key={set.setId}
+                  set={set}
+                  title={set.isWarmup ? 'تسخين' : `مجموعة ${labels[i]}`}
+                  unit={unit}
+                  reference={reference}
+                  effortScale={prefs.effortScale}
+                  onChange={(edit) => change(set.setId, edit)}
+                  onEffortScale={(effortScale) => void savePrefs({ effortScale })}
+                  onDone={() => (isCompleted(set) ? setPicked(undefined) : complete(set))}
+                  onRemove={() => void removeSet(log.id, exerciseId, set.setId)}
+                />
+              ) : (
+                <SetRow
+                  key={set.setId}
+                  set={set}
+                  label={labels[i]!}
+                  unit={unit}
+                  locked={stopped}
+                  onOpen={() => setPicked(set.setId)}
+                  onToggle={() =>
+                    isCompleted(set) ? change(set.setId, () => ({ completedAt: undefined })) : complete(set)
+                  }
+                />
+              ),
+            )}
+          </div>
+
+          {!stopped && (
+            <>
+              <button
+                type="button"
+                onClick={() => void addSet(log.id, exerciseId, reference?.kg)}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-accent/60 font-semibold text-accent active:bg-accent/10"
+              >
+                <Plus aria-hidden className="size-5" />
+                مجموعة
+              </button>
+              <FeelingPanel
+                key={round}
+                logId={log.id}
+                logged={logged}
+                exercise={exercise}
+                unit={unit}
+                tone={profile?.preferredTone}
+                ref1RMKg={reference?.kg}
+              />
+            </>
+          )}
+        </div>
+      )}
+
+      {confirmRemove && (
+        <ConfirmSheet
+          title="تشيلها من التمرينة؟"
+          confirmLabel="شيلها"
+          cancelLabel="سيبها"
+          onConfirm={() => void removeExercise(log.id, exerciseId)}
+          onClose={() => setConfirmRemove(false)}
+        >
+          «<bdi>{nameAr}</bdi>» ومجموعاتها هيتشالوا من تمرينة النهارده بس. المكتبة وتاريخك زي ما هم.
+        </ConfirmSheet>
+      )}
+    </section>
+  );
+}

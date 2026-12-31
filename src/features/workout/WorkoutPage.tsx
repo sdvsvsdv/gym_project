@@ -1,28 +1,148 @@
-import { ArrowLeftRight, SlidersHorizontal, SquarePen, Timer } from 'lucide-react';
-import { PageIntro } from '../../components/PageIntro.tsx';
-import { PreviewCard } from '../../components/PreviewCard.tsx';
+import { ChevronLeft, Play } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ACTIVE_WORKOUT_PATH } from '../../app/navigation.ts';
+import { Toast } from '../../components/Toast.tsx';
+import { useExercises } from '../../db/exerciseStore.ts';
+import { useProfile } from '../../db/profileStore.ts';
+import type { WorkoutLog } from '../../db/types.ts';
+import { setsLabel } from '../../engine/coachRules.ts';
+import { sessionTotals } from '../../engine/workoutMath.ts';
+import { formatDateTime, formatDay } from '../../utils/dates.ts';
 import { LibraryLinkCard } from '../exercises/components/LibraryLinkCard.tsx';
+import { LogSheet } from './components/LogSheet.tsx';
+import { CnsBadge } from './components/SessionStats.tsx';
+import { durationText } from './format.ts';
+import { clearNotice, selectActive, startWorkout, useWorkouts } from './workoutStore.ts';
 
-/** Placeholder until tasks 1.3 to 1.5. */
+const PAGE_SIZE = 10;
+
+function ResumeCard({ log }: { log: WorkoutLog }) {
+  const { workingSets } = sessionTotals(log.exercises);
+  return (
+    <Link
+      to={ACTIVE_WORKOUT_PATH}
+      className="flex items-center gap-3 rounded-2xl bg-accent p-4 text-on-accent active:opacity-80"
+    >
+      <Play aria-hidden className="size-7 shrink-0 -scale-x-100" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg font-bold">كمّل تمرينتك</span>
+        <span className="block leading-relaxed wrap-anywhere">
+          {log.titleAr} · {setsLabel(workingSets)} · بدأت {formatDateTime(log.startedAt)}
+        </span>
+      </span>
+      <ChevronLeft aria-hidden className="size-5 shrink-0" />
+    </Link>
+  );
+}
+
+function HistoryRow({ log, onOpen }: { log: WorkoutLog; onOpen: () => void }) {
+  const { workingSets } = sessionTotals(log.exercises);
+  return (
+    <button
+      type="button"
+      data-log={log.id}
+      onClick={onOpen}
+      className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-start active:bg-surface-raised"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold wrap-anywhere">{log.titleAr}</span>
+        <span className="block text-sm text-ink-muted tabular-nums">
+          {[formatDay(log.date), durationText(log) ?? 'ماخلصتش', setsLabel(workingSets)].join(' · ')}
+        </span>
+      </span>
+      {log.cnsLoadScore !== undefined && <CnsBadge score={log.cnsLoadScore} />}
+      <ChevronLeft aria-hidden className="size-5 shrink-0 text-ink-muted" />
+    </button>
+  );
+}
+
+/** Workout tab: start or resume a session, and look back at earlier ones. */
 export function WorkoutPage() {
+  const navigate = useNavigate();
+  const { status, logs, notice } = useWorkouts();
+  const active = useWorkouts(selectActive);
+  const unit = useProfile((state) => state.profile?.unit ?? 'kg');
+  const exercises = useExercises((state) => state.exercises);
+  const exerciseMap = useMemo(() => new Map(exercises.map((exercise) => [exercise.id, exercise])), [exercises]);
+  const [openId, setOpenId] = useState<string>();
+  const [shown, setShown] = useState(PAGE_SIZE);
+
+  if (status === 'loading') return null; // A few milliseconds; an empty history would flash.
+
+  // A restored backup may hold a second unfinished session. It is listed here, so it can be deleted.
+  const history = logs.filter((log) => log !== active);
+  const opened = history.find(({ id }) => id === openId);
+
+  const start = async () => {
+    if (await startWorkout()) void navigate(ACTIVE_WORKOUT_PATH);
+  };
+
   return (
     <>
-      <PageIntro>من هنا هتبدأ التمرينة وتسجل كل مجموعة، حتى لو الجيم مفيهوش شبكة.</PageIntro>
       <div className="space-y-3">
+        {status === 'unavailable' ? (
+          <p role="status" className="rounded-2xl border border-line bg-surface-raised p-4 leading-relaxed">
+            المتصفح مانع حفظ البيانات، فمش هينفع تسجل تمرينة. لو فاتح تصفح خفي، افتح التطبيق من نافذة عادية.
+          </p>
+        ) : active ? (
+          <ResumeCard log={active} />
+        ) : (
+          <div>
+            <button
+              type="button"
+              onClick={() => void start()}
+              className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-accent px-4 text-xl font-bold text-on-accent active:opacity-80"
+            >
+              <Play aria-hidden className="size-6 -scale-x-100" />
+              ابدأ تمرينة حرة
+            </button>
+            <p className="mt-2 px-1 text-sm leading-relaxed text-ink-muted">
+              اختار تمارينك وانت بتلعب. تمارين يومك من برنامج جاهز جاية في المرحلة 2.1.
+            </p>
+          </div>
+        )}
+
         <LibraryLinkCard>تكنيك وزوايا وبدايل لكل تمرينة، وضيف تمارينك من أي فيديو عجبك.</LibraryLinkCard>
-        <PreviewCard icon={SquarePen} title="تسجيل المجموعات">
-          <p>الوزن والعدات والـ&nbsp;RPE بأقل عدد ضغطات، والـ&nbsp;e1RM بيتحسب لوحده.</p>
-        </PreviewCard>
-        <PreviewCard icon={Timer} title="تايمر الراحة">
-          <p>بيبدأ مع نهاية المجموعة، وينبهك لما وقتك يخلص.</p>
-        </PreviewCard>
-        <PreviewCard icon={ArrowLeftRight} title="بدّل التمرين">
-          <p>الجهاز زحمة؟ هنرشحلك بديل بيشغل نفس العضلات.</p>
-        </PreviewCard>
-        <PreviewCard icon={SlidersHorizontal} title="تريكات التكنيك">
-          <p>جرّب تعديل واحد كل مرة، وثبّت الوقفة والمسكة اللي ريّحتك.</p>
-        </PreviewCard>
+
+        {status === 'ready' && (
+          <section aria-labelledby="history-title">
+            <h2 id="history-title" className="mt-5 mb-2 text-lg font-bold">
+              تمريناتك اللي فاتت
+            </h2>
+            {history.length === 0 ? (
+              <p className="leading-relaxed text-ink-muted">أول تمرينة تخلصها هتلاقيها هنا بكل أرقامها.</p>
+            ) : (
+              <ul className="space-y-2">
+                {history.slice(0, shown).map((log) => (
+                  <li key={log.id}>
+                    <HistoryRow log={log} onOpen={() => setOpenId(log.id)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {history.length > shown && (
+              <button
+                type="button"
+                onClick={() => setShown(shown + PAGE_SIZE)}
+                className="mt-2 min-h-11 w-full rounded-xl border border-line font-semibold active:bg-surface-raised"
+              >
+                الأقدم
+              </button>
+            )}
+          </section>
+        )}
       </div>
+      {opened && (
+        <LogSheet
+          key={opened.id}
+          log={opened}
+          exerciseMap={exerciseMap}
+          unit={unit}
+          onClose={() => setOpenId(undefined)}
+        />
+      )}
+      <Toast notice={notice} onClose={clearNotice} />
     </>
   );
 }
