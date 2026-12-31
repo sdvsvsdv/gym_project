@@ -10,6 +10,7 @@ import { setsLabel } from '../../engine/coachRules.ts';
 import { sessionTotals } from '../../engine/workoutMath.ts';
 import { formatDateTime, formatDay } from '../../utils/dates.ts';
 import { LibraryLinkCard } from '../exercises/components/LibraryLinkCard.tsx';
+import { StretchesLinkCard } from '../stretches/StretchesLinkCard.tsx';
 import { TweaksLinkCard } from '../tweaks/components/TweaksLinkCard.tsx';
 import { LogSheet } from './components/LogSheet.tsx';
 import { CnsBadge } from './components/SessionStats.tsx';
@@ -106,6 +107,7 @@ export function WorkoutPage() {
 
         <LibraryLinkCard>تكنيك وزوايا وبدايل لكل تمرينة، وضيف تمارينك من أي فيديو عجبك.</LibraryLinkCard>
         <TweaksLinkCard />
+        <StretchesLinkCard />
 
         {status === 'ready' && (
           <section aria-labelledby="history-title">

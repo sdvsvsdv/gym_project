@@ -2,6 +2,7 @@ import { Check, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ChoiceChip } from '../../../components/ChoiceChip.tsx';
 import type { LoggedSet, WorkoutPrefs } from '../../../db/types.ts';
+import { WEIGHT_STEP } from '../../../engine/warmupEngine.ts';
 import {
   isCompleted,
   MAX_E1RM_REPS,
@@ -15,8 +16,7 @@ import { e1RMText, UNIT_LABELS, weightText } from '../format.ts';
 import { MetricHelp } from './MetricHelp.tsx';
 import { NumberStepper } from './NumberStepper.tsx';
 
-const WEIGHT_STEP: Record<WeightUnit, number> = { kg: 2.5, lb: 5 };
-const MAX_WEIGHT: Record<WeightUnit, number> = { kg: 1000, lb: 2200 };
+export const MAX_WEIGHT: Record<WeightUnit, number> = { kg: 1000, lb: 2200 };
 const MAX_REPS = 999;
 
 const REFERENCE_SOURCES: Record<Reference1RM['source'], string> = {

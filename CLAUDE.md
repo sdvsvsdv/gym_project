@@ -34,7 +34,7 @@ It is **NOT** a cold static tracker ("fill form → get number"). It MUST feel l
 │   │   ├── volumeFatigue.ts  # Direct/indirect sets, CNS & joint load
 │   │   ├── powerlifting.ts   # %1RM, RPE/RIR, e1RM, variation selector
 │   │   ├── swapEngine.ts     # Smart & supported-alternative ranking
-│   │   ├── warmupStretch.ts  # Warm-up ramp & pre/post stretch builder
+│   │   ├── warmupEngine.ts   # Warm-up ramp, plates, day focus & routine matching
 │   │   ├── coachRules.ts     # Offline rule-based Egyptian Arabic assistant
 │   │   ├── supplementRoi.ts  # Budget/evidence ROI scoring & hidden intake math
 │   │   └── formCheck/        # Phase 3: MediaPipe angle math & phase state machine

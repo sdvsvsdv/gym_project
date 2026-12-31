@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BookOpen, ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, ChevronDown, Flame, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { exercisePath } from '../../../app/navigation.ts';
@@ -7,6 +7,7 @@ import type { Exercise, LoggedExercise, LoggedSet, PainReport, UserProfile, Work
 import { TweakStrip } from '../../tweaks/components/TweakStrip.tsx';
 import { getMidSetCoachReply, setsLabel } from '../../../engine/coachRules.ts';
 import type { SwapRequest } from '../../../engine/swapEngine.ts';
+import { canRamp } from '../../../engine/warmupEngine.ts';
 import { isCompleted, lastPerformance, reference1RM, type SetChanges } from '../../../engine/workoutMath.ts';
 import { setLabels, setText, workingSetsOf } from '../format.ts';
 import { startRest, stopRest } from '../restTimer.ts';
@@ -24,6 +25,7 @@ import { SetEditor } from './SetEditor.tsx';
 import { SetRow } from './SetRow.tsx';
 import { StopBanner } from './StopBanner.tsx';
 import { SwapNote } from './SwapNote.tsx';
+import { WarmupRampSheet } from './WarmupRampSheet.tsx';
 
 const LAST_SETS_SHOWN = 4;
 
@@ -39,6 +41,8 @@ interface SessionExerciseProps {
   replaced: Exercise | undefined;
   profile: UserProfile | undefined;
   redFlags: readonly PainReport[];
+  /** An earlier lift today used the same muscles. */
+  alreadyWarm: boolean;
   expanded: boolean;
   onToggle: () => void;
   onSwap: (request: SwapRequest) => void;
@@ -46,10 +50,11 @@ interface SessionExerciseProps {
 
 /** One exercise of the session in progress: its sets, last time's numbers and how it feels. */
 export function SessionExercise(props: SessionExerciseProps) {
-  const { log, logged, exercise, replaced, profile, redFlags, expanded, onToggle, onSwap } = props;
+  const { log, logged, exercise, replaced, profile, redFlags, alreadyWarm, expanded, onToggle, onSwap } = props;
   const { logs, prefs } = useWorkouts();
   const [picked, setPicked] = useState<string>();
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [ramping, setRamping] = useState(false);
   /** Changes with every completed set, which clears advice about the previous one. */
   const [round, setRound] = useState(0);
 
@@ -132,6 +137,21 @@ export function SessionExercise(props: SessionExerciseProps) {
               >
                 <ArrowLeftRight aria-hidden className="size-5" />
                 بدّل
+              </button>
+            )}
+            {exercise && !stopped && canRamp(exercise) && (
+              <button
+                type="button"
+                aria-label={`تسخين ${nameAr}`}
+                onClick={() => setRamping(true)}
+                className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-3 font-semibold ${
+                  exercise.isCompound && !sets.some(({ isWarmup }) => isWarmup)
+                    ? 'border-accent/60 text-accent active:bg-accent/10'
+                    : 'border-line active:bg-surface-raised'
+                }`}
+              >
+                <Flame aria-hidden className="size-5" />
+                تسخين
               </button>
             )}
             {exercise && (
@@ -225,6 +245,19 @@ export function SessionExercise(props: SessionExerciseProps) {
             </>
           )}
         </div>
+      )}
+
+      {ramping && exercise && !stopped && (
+        <WarmupRampSheet
+          logId={log.id}
+          logged={logged}
+          exercise={exercise}
+          unit={unit}
+          ref1RMKg={reference?.kg}
+          last={last?.sets[0]}
+          alreadyWarm={alreadyWarm}
+          onClose={() => setRamping(false)}
+        />
       )}
 
       {confirmRemove && (

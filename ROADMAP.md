@@ -36,8 +36,8 @@
   - **Guided sequential test queue** per exercise (e.g., Squat: test 5 stance widths across sessions): tracks tried vs remaining options, resumes the remaining ones next session, then auto-advances to the next knob (grip, bar position…). See `tweakTestQueue` in `DATA_SCHEMA.md` 2.5.
   - Optional (never mandatory) reference photo/camera check hook per tested option.
   - Compare experiments side by side and lock personal **Sweet-Spot Setup** (`isSweetSpot = true`), automatically surfaced during active workouts and SVG preview.
-- [ ] **1.6 Targeted Warm-up & Pre/Post Stretches:**
-  - Pure engine `src/engine/warmupStretch.ts`.
+- [x] **1.6 Targeted Warm-up & Pre/Post Stretches:**
+  - Pure engine `src/engine/warmupEngine.ts` (+ `routineSteps.ts` for the guided timer).
   - Generates pre-workout routine tailored to today's split/first compound lift: general blood-flow (2–4 min) → dynamic joint mobility → muscle activation → **auto-calculated barbell ramp-up sets** from today's working weight!
   - Separate Pre-workout (dynamic) vs Post-workout (static cool-down) stretch routines per split (Leg, Upper, Push, Pull, Full Body).
 - [ ] **1.7 Weekly Volume, Indirect Muscles & CNS Fatigue Engine:**

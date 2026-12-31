@@ -128,7 +128,7 @@ Rank candidate replacements (filtering out unavailable equipment unless bodyweig
 
 ---
 
-## 7. Warm-up Ramp & Pre/Post Stretches (`warmupStretch.ts`)
+## 7. Warm-up Ramp & Pre/Post Stretches (`warmupEngine.ts`)
 1. **General Blood Flow (2–4 min):** Light incline walk / bike / row / jump rope.
 2. **Joint Mobility / Dynamic Drills (3–5 min):** Matched to session split (hips/ankles/T-spine for Lower; shoulders/T-spine/wrists for Upper).
 3. **Specific Activation (1–2 min):** Glute bridge/band pull-apart/dead-bug depending on lift.
@@ -138,8 +138,11 @@ Rank candidate replacements (filtering out unavailable equipment unless bodyweig
    - `70% W` × `3`
    - `85% W` × `1–2`
    - *(If heavy `>= 90% 1RM` single planned, add `92% W` × `1`)*
-   - Round all weights to nearest **2.5 kg** (or **5 lb**).
-5. **Pre vs Post:** Dynamic movement **before** lifting (never long static holds on primary prime movers right before max strength!). Static holds (`30–45s × 2`) **after** workout.
+   - Round all weights to nearest **2.5 kg** (or **5 lb**), counted from the bar so the plates always exist. Drop duplicates and anything `>= W`.
+   - Within 10 kg (20 lb) of the empty bar: the bar alone. At or below it: no ramp.
+   - Already warm from an earlier lift for the same muscles: only `70% × 3` and `85% × 1–2`.
+   - No bar (machine, cable, dumbbells): `50% × 8` and `75% × 4`, or one `50% × 10` feeler up to 15 kg (35 lb).
+5. **Pre vs Post:** Dynamic movement **before** lifting (never long static holds on primary prime movers right before max strength!). Static holds (`30–45s × 2`, or one 45s hold to stay within 5–8 min) **after** workout. No stretch offer in a session with a red flag.
 
 ---
 

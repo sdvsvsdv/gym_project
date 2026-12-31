@@ -10,6 +10,7 @@ import {
   EXERCISES_PATH,
   NEW_EXERCISE_PATH,
   SETTINGS_PATH,
+  STRETCHES_PATH,
   TWEAKS_PATH,
 } from './navigation.ts';
 import { ScreenBoundary } from './ScreenBoundary.tsx';
@@ -29,6 +30,9 @@ const ActiveWorkoutPage = lazy(async () => ({
   default: (await import('../features/workout/ActiveWorkoutPage.tsx')).ActiveWorkoutPage,
 }));
 const TweaksPage = lazy(async () => ({ default: (await import('../features/tweaks/TweaksPage.tsx')).TweaksPage }));
+const StretchesPage = lazy(async () => ({
+  default: (await import('../features/stretches/StretchesPage.tsx')).StretchesPage,
+}));
 const GuidesPage = lazy(async () => ({ default: (await import('../features/guides/GuidesPage.tsx')).GuidesPage }));
 const NutritionPage = lazy(async () => ({
   default: (await import('../features/nutrition/NutritionPage.tsx')).NutritionPage,
@@ -63,6 +67,7 @@ export function App() {
           <Route path={EXERCISES_PATH} element={<ExerciseLibraryPage />} />
           <Route path={`${EXERCISES_PATH}/:id`} element={<ExerciseDetailPage />} />
           <Route path={TWEAKS_PATH} element={<TweaksPage />} />
+          <Route path={STRETCHES_PATH} element={<StretchesPage />} />
           <Route path={SETTINGS_PATH} element={<SettingsPage />} />
         </Route>
         {/* Outside the shell: no bottom nav or coach button while editing. */}

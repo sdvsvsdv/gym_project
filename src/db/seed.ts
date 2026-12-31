@@ -1,5 +1,6 @@
 import { BUILT_IN_EXERCISE_IDS } from './builtInExerciseIds.ts';
-import { db, SCHEMA_VERSION } from './database.ts';
+import { BUILT_IN_ROUTINE_IDS } from './builtInRoutineIds.ts';
+import { db, SCHEMA_VERSION, type TableRows } from './database.ts';
 import type { AppSettings } from './types.ts';
 
 export function defaultSettings(): AppSettings {
@@ -13,33 +14,47 @@ export async function openDatabase(): Promise<void> {
   });
 }
 
-async function missingExerciseIds(): Promise<Set<string>> {
-  const known = new Set(await db.exercises.toCollection().primaryKeys());
-  return new Set(BUILT_IN_EXERCISE_IDS.filter((id) => !known.has(id)));
+type SeededTable = 'exercises' | 'stretchRoutines';
+
+async function missingIds(table: SeededTable, builtInIds: readonly string[]): Promise<Set<string>> {
+  const known = new Set(await db.table(table).toCollection().primaryKeys());
+  return new Set(builtInIds.filter((id) => !known.has(id)));
 }
 
 // Reference data hooks. Each must stay safe to run on every start:
 // add only rows that are missing, and never overwrite what the user edited.
-async function seedExercises() {
-  if ((await missingExerciseIds()).size === 0) return;
+async function seedMissing<T extends SeededTable>(
+  table: T,
+  builtInIds: readonly string[],
+  load: () => Promise<readonly TableRows[T][]>,
+): Promise<void> {
+  if ((await missingIds(table, builtInIds)).size === 0) return;
 
   // Loaded before the transaction: IndexedDB would close it during the download.
-  let library;
+  let rows: readonly TableRows[T][];
   try {
-    library = (await import('./seedExercises.ts')).SEED_EXERCISES;
+    rows = await load();
   } catch (error) {
     // Only on a first visit whose connection drops. Storage works, so the app must still open.
-    console.warn('Exercise library not loaded yet', error);
-    const retry = () => void seedExercises().catch((reason: unknown) => console.warn(reason));
+    console.warn(`Built-in ${table} not loaded yet`, error);
+    const retry = () => void seedMissing(table, builtInIds, load).catch((reason: unknown) => console.warn(reason));
     window.addEventListener('online', retry, { once: true });
     return;
   }
-  await db.transaction('rw', db.exercises, async () => {
-    const missing = await missingExerciseIds();
-    await db.exercises.bulkAdd(library.filter(({ id }) => missing.has(id)));
+  await db.transaction('rw', db.table(table), async () => {
+    const missing = await missingIds(table, builtInIds);
+    await db.table(table).bulkAdd(rows.filter(({ id }) => missing.has(id)));
   });
 }
-async function seedStretchRoutines() {} // task 1.6
+
+const seedExercises = () =>
+  seedMissing('exercises', BUILT_IN_EXERCISE_IDS, async () => (await import('./seedExercises.ts')).SEED_EXERCISES);
+const seedStretchRoutines = () =>
+  seedMissing(
+    'stretchRoutines',
+    BUILT_IN_ROUTINE_IDS,
+    async () => (await import('./seedStretchRoutines.ts')).SEED_STRETCH_ROUTINES,
+  );
 async function seedEquipmentGuides() {} // task 2.3
 async function seedSupplements() {} // task 2.4
 
@@ -47,7 +62,8 @@ async function seedSupplements() {} // task 2.4
 export async function ensureSeeded(): Promise<void> {
   await openDatabase();
   await seedExercises();
-  await seedStretchRoutines();
+  // Extras: trouble with them must not hide the exercise library, which waits for this function.
+  await seedStretchRoutines().catch((error: unknown) => console.warn(error));
   await seedEquipmentGuides();
   await seedSupplements();
 }

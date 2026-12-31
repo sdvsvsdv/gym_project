@@ -3,7 +3,7 @@ import { ChoiceChip } from '../../../components/ChoiceChip.tsx';
 import type { CoachActionChip, Exercise, LoggedExercise, UserProfile } from '../../../db/types.ts';
 import { getMidSetCoachReply, type FeelingChip, type MidSetReply } from '../../../engine/coachRules.ts';
 import type { SwapRequest } from '../../../engine/swapEngine.ts';
-import { isCompleted } from '../../../engine/workoutMath.ts';
+import { isWorkingSet } from '../../../engine/workoutMath.ts';
 import type { WeightUnit } from '../../../utils/numbers.ts';
 import { CoachActions } from '../../coach/CoachActions.tsx';
 import { stopRest } from '../restTimer.ts';
@@ -43,7 +43,8 @@ export function FeelingPanel({ logId, logged, exercise, unit, tone, ref1RMKg, on
       tone,
       unit,
       exerciseId,
-      lastSet: sets.filter(isCompleted).at(-1) ?? sets[0],
+      // Advice is about the working weight, so a warm-up never stands in for it.
+      lastSet: sets.filter(isWorkingSet).at(-1) ?? sets.find(({ isWarmup }) => !isWarmup) ?? sets[0],
       canSwap: exercise !== undefined,
       ...answers,
     });

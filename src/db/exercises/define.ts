@@ -78,7 +78,7 @@ export function define(id: string, d: Definition): Exercise {
     directSwapIds: d.swaps,
     supportedSwapIds: d.supportedSwaps ?? [],
     tweakKnobs: d.knobs ?? [],
-    warmupCueIds: [], // filled in task 1.6
+    warmupCueIds: [], // unused: warm-ups are matched to the session by movement pattern
     painRiskAreas: risky.map(([area]) => area),
     ...(d.minor && { isMinorAccessory: true }),
     ...(d.goodFor && { recommendedFor: d.goodFor }),

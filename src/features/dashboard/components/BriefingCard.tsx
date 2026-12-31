@@ -1,4 +1,6 @@
 import { BatteryLow, Flame } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { STRETCHES_PATH } from '../../../app/navigation.ts';
 import { RECOVERY_BADGES } from '../../../config/attendanceOptions.ts';
 import { CoachActions } from '../../coach/CoachActions.tsx';
 import { useBriefing } from '../../coach/useBriefing.ts';
@@ -34,10 +36,16 @@ export function BriefingCard({ showWarmup }: { showWarmup: boolean }) {
           <span>
             <span className="font-semibold text-ink">الإحماء: </span>
             {briefing.warmupFocusNoteAr}
+            <Link
+              to={STRETCHES_PATH}
+              className="flex min-h-11 w-fit items-center font-semibold text-accent underline underline-offset-4"
+            >
+              شوف روتينات التسخين
+            </Link>
           </span>
         </p>
       )}
-      <div className="mt-2.5">
+      <div className={showWarmup ? 'mt-1' : 'mt-2.5'}>
         <CoachActions actions={briefing.actions.slice(0, 2)} />
       </div>
     </section>

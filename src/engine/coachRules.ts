@@ -173,7 +173,7 @@ function recoveryLine(status: RecoveryStatus, trained: boolean, say: Say): strin
 }
 
 function warmupNote(profile: BriefingProfile | undefined, say: Say): string {
-  const later = 'التدرّج المحسوب قريب.';
+  const later = 'وزرار «تسخين» جوه التمرينة بيحسبلك التدرّج.';
   const { goalMix, addons = [] } = profile ?? {};
   const focus = addons.includes('mobility')
     ? say('خد 5 دقايق حركة للحوض والأنكل والكتف قبل البار.', '5 دقايق حركة للحوض والأنكل والكتف.')

@@ -7,7 +7,10 @@ import { useExercises } from '../../db/exerciseStore.ts';
 import { useProfile } from '../../db/profileStore.ts';
 import type { Exercise, WorkoutLog } from '../../db/types.ts';
 import type { SwapRequest } from '../../engine/swapEngine.ts';
+import { detectDayFocus, isAlreadyWarm } from '../../engine/warmupEngine.ts';
 import { isCompleted } from '../../engine/workoutMath.ts';
+import { SessionRoutineSheet } from '../stretches/SessionRoutineSheet.tsx';
+import { WarmupStrip } from '../stretches/WarmupStrip.tsx';
 import { ExercisePicker } from './components/ExercisePicker.tsx';
 import { FinishSheet } from './components/FinishSheet.tsx';
 import { SessionExercise, sessionExerciseId } from './components/SessionExercise.tsx';
@@ -67,23 +70,42 @@ function TitleField({ log }: { log: WorkoutLog }) {
 export function ActiveWorkoutPage() {
   const status = useWorkouts((state) => state.status);
   const active = useWorkouts(selectActive);
+  /** The session being saved. It stays on screen for the cool-down offer after it stops being active. */
+  const [finishing, setFinishing] = useState<WorkoutLog>();
+  const log = finishing ?? active;
   if (status === 'loading') return null;
-  if (!active) return <Navigate to="/workout" replace />;
-  return <ActiveWorkout key={active.id} log={active} />;
+  if (!log) return <Navigate to="/workout" replace />;
+  return <ActiveWorkout key={log.id} log={log} onFinishing={setFinishing} />;
 }
 
-function ActiveWorkout({ log }: { log: WorkoutLog }) {
+/** The warm-up suggestion gives way once this many sets are done. */
+const STARTED_SETS = 2;
+/** Session whose suggestion was closed or finished. Kept while the user visits other screens. */
+let warmupHandledFor: string | undefined;
+
+interface ActiveWorkoutProps {
+  log: WorkoutLog;
+  onFinishing: (log: WorkoutLog | undefined) => void;
+}
+
+function ActiveWorkout({ log, onFinishing }: ActiveWorkoutProps) {
   const navigate = useNavigate();
   const notice = useWorkouts((state) => state.notice);
   const exercises = useExercises((state) => state.exercises);
   const profile = useProfile((state) => state.profile);
   const painReports = usePainReports(log.date);
-  const [sheet, setSheet] = useState<'picker' | 'finish' | 'discard'>();
+  const [sheet, setSheet] = useState<'picker' | 'finish' | 'discard' | 'warmup'>();
+  const [warmupHandled, setWarmupHandled] = useState(warmupHandledFor === log.id);
   const [swap, setSwap] = useState<SwapRequest & { exerciseId: string }>();
   /** `null` when all are folded. Before any tap, the first exercise with work left is open. */
   const [opened, setOpened] = useState<string | null>();
 
   const exerciseMap = useMemo(() => new Map(exercises.map((exercise) => [exercise.id, exercise])), [exercises]);
+  const day = useMemo(
+    () => detectDayFocus(log.exercises.flatMap(({ exerciseId }) => exerciseMap.get(exerciseId) ?? [])),
+    [log.exercises, exerciseMap],
+  );
+  const doneSets = log.exercises.flatMap(({ sets }) => sets).filter(isCompleted).length;
   const hasSets = log.exercises.some(({ sets }) => sets.some(isCompleted));
   const unfinished = log.exercises.find(({ sets }) => sets.some((set) => !isCompleted(set)));
   const openId = opened === undefined ? (unfinished ?? log.exercises.at(-1))?.exerciseId : opened;
@@ -105,6 +127,11 @@ function ActiveWorkout({ log }: { log: WorkoutLog }) {
     if (hasSets) setSheet('finish');
     else setNotice({ kind: 'error', text: 'سجّل مجموعة واحدة على الأقل الأول، أو الغي التمرينة من تحت.' });
   };
+  const handleWarmup = () => {
+    warmupHandledFor = log.id;
+    setWarmupHandled(true);
+  };
+  const hasRedFlag = painReports.some(({ isRedFlag }) => isRedFlag);
   const swapping = swap && log.exercises.find(({ exerciseId }) => exerciseId === swap.exerciseId);
   const swapSource = swap && exerciseMap.get(swap.exerciseId);
   const closeSheet = () => setSheet(undefined);
@@ -127,7 +154,21 @@ function ActiveWorkout({ log }: { log: WorkoutLog }) {
           </div>
         </div>
 
-        <SessionTools />
+        {!warmupHandled && !hasRedFlag && doneSets < STARTED_SETS && (
+          <WarmupStrip day={day} onStart={() => setSheet('warmup')} onDismiss={handleWarmup} />
+        )}
+
+        <SessionTools>
+          {!hasRedFlag && (
+            <button
+              type="button"
+              onClick={() => setSheet('warmup')}
+              className="min-h-11 w-full rounded-xl border border-line font-semibold active:bg-surface-raised"
+            >
+              تسخين ديناميكي
+            </button>
+          )}
+        </SessionTools>
 
         {log.exercises.map((logged) => (
           <SessionExercise
@@ -139,6 +180,12 @@ function ActiveWorkout({ log }: { log: WorkoutLog }) {
             profile={profile}
             redFlags={painReports.filter(
               ({ isRedFlag, relatedExerciseId }) => isRedFlag && relatedExerciseId === logged.exerciseId,
+            )}
+            alreadyWarm={isAlreadyWarm(
+              exerciseMap.get(logged.exerciseId),
+              log.exercises
+                .filter((other) => other !== logged)
+                .map(({ exerciseId, sets }) => ({ exercise: exerciseMap.get(exerciseId), sets })),
             )}
             expanded={openId === logged.exerciseId}
             onToggle={() => setOpened(openId === logged.exerciseId ? null : logged.exerciseId)}
@@ -216,8 +263,12 @@ function ActiveWorkout({ log }: { log: WorkoutLog }) {
             log.exercises.some(({ exerciseId }) => exerciseId === relatedExerciseId),
           )}
           onClose={closeSheet}
+          onSaving={onFinishing}
           onFinished={() => void navigate('/workout', { replace: true })}
         />
+      )}
+      {sheet === 'warmup' && (
+        <SessionRoutineSheet timing="pre_dynamic" day={day} onFinished={handleWarmup} onClose={closeSheet} />
       )}
       {sheet === 'discard' && (
         <ConfirmSheet

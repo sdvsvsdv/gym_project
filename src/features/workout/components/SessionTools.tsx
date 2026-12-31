@@ -43,8 +43,8 @@ function SwitchRow({ label, note, checked, disabled, onChange }: SwitchRowProps)
   );
 }
 
-/** Rest timer and screen settings, folded away until needed. */
-export function SessionTools() {
+/** Rest timer and screen settings, folded away until needed. `children` go last. */
+export function SessionTools({ children }: { children?: ReactNode }) {
   const prefs = useWorkouts((state) => state.prefs);
   const resting = useRest((state) => state.endsAt !== undefined);
   const refused = useWakeLockStatus((state) => state.refused);
@@ -108,6 +108,7 @@ export function SessionTools() {
           disabled={!canKeepAwake}
           onChange={(keepAwake) => save({ keepAwake })}
         />
+        {children}
       </div>
     </details>
   );

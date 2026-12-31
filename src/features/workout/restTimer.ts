@@ -44,13 +44,14 @@ function beep(): void {
   }
 }
 
-function alertLifter(): void {
+/** Vibration, plus the soft notes when `sound` is on and a tap has unlocked it. */
+export function alertLifter(sound: boolean): void {
   try {
     navigator.vibrate?.([200, 120, 200]);
   } catch {
     // Some browsers throw instead of ignoring it.
   }
-  if (soundOn) beep();
+  if (sound) beep();
 }
 
 function schedule(): void {
@@ -61,7 +62,7 @@ function schedule(): void {
     () => {
       if (Date.now() < endsAt) return schedule();
       useRest.setState({ endsAt: undefined, done: true });
-      alertLifter();
+      alertLifter(soundOn);
       timer = setTimeout(stopRest, DONE_VISIBLE_MS);
     },
     Math.max(0, endsAt - Date.now()),

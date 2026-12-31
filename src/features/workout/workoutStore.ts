@@ -321,7 +321,11 @@ export const removeSet = (logId: string, exerciseId: string, setId: string) =>
     sets: exercise.sets.filter((set) => set.setId !== setId),
   }));
 
-/** Applies a coach suggestion to the next planned set, adding one when all are done. */
+/** Replaces the sets of an exercise. `edit` receives the stored ones and must keep what is completed. */
+export const editSets = (logId: string, exerciseId: string, edit: (sets: LoggedSet[]) => LoggedSet[]) =>
+  editExercise(logId, exerciseId, (exercise) => ({ ...exercise, sets: edit(exercise.sets) }));
+
+/** Applies a coach suggestion to the next planned working set, adding one when all are done. */
 export const adjustNextSet = (
   logId: string,
   exerciseId: string,
@@ -329,7 +333,7 @@ export const adjustNextSet = (
   ref1RMKg: number | undefined,
 ) =>
   editExercise(logId, exerciseId, (exercise) => {
-    const next = exercise.sets.find((set) => !isCompleted(set));
+    const next = exercise.sets.find((set) => !isCompleted(set) && !set.isWarmup);
     const adjusted = mergeSet(next ?? newSet(exercise.sets.at(-1)), changes, ref1RMKg);
     return {
       ...exercise,

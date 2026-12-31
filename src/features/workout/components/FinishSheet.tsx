@@ -1,13 +1,23 @@
+import { CircleCheck } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { ChoiceChip } from '../../../components/ChoiceChip.tsx';
 import { Sheet } from '../../../components/Sheet.tsx';
 import type { Exercise, PainReport, UserProfile, WorkoutLog } from '../../../db/types.ts';
 import { buildPostWorkoutDebrief, findRecord } from '../../../engine/coachRules.ts';
+import { detectDayFocus } from '../../../engine/warmupEngine.ts';
 import { changedSetup } from '../../../engine/tweakQueue.ts';
-import { bestHistoricalE1RM, calculateSessionCnsLoad, lastPerformance, sessionEnd } from '../../../engine/workoutMath.ts';
+import {
+  bestHistoricalE1RM,
+  calculateSessionCnsLoad,
+  isCompleted,
+  lastPerformance,
+  sessionEnd,
+} from '../../../engine/workoutMath.ts';
 import { formatDay } from '../../../utils/dates.ts';
 import { useToday } from '../../../utils/useToday.ts';
 import { useAttendance } from '../../dashboard/attendanceStore.ts';
+import { SessionRoutineSheet } from '../../stretches/SessionRoutineSheet.tsx';
+import { useStretches } from '../../stretches/stretchStore.ts';
 import { useTweaks } from '../../tweaks/tweakStore.ts';
 import { stopRest } from '../restTimer.ts';
 import { finishWorkout, useWorkouts } from '../workoutStore.ts';
@@ -21,11 +31,14 @@ interface FinishSheetProps {
   profile: UserProfile | undefined;
   painReports: readonly PainReport[];
   onClose: () => void;
+  /** Called with the session right before it is saved, and with nothing if that fails. */
+  onSaving: (log: WorkoutLog | undefined) => void;
   onFinished: () => void;
 }
 
-/** Closing summary: how it went, how hard it felt, and one tap to log the day. */
-export function FinishSheet({ log, exerciseMap, profile, painReports, onClose, onFinished }: FinishSheetProps) {
+/** Closing summary: how it went, how hard it felt, and one tap to log the day. Then a cool-down offer. */
+export function FinishSheet(props: FinishSheetProps) {
+  const { log, exerciseMap, profile, painReports, onClose, onSaving, onFinished } = props;
   const id = useId();
   const today = useToday();
   const logs = useWorkouts((state) => state.logs);
@@ -78,21 +91,55 @@ export function FinishSheet({ log, exerciseMap, profile, painReports, onClose, o
   const [sessionRpe, setSessionRpe] = useState<number>();
   const [markTrained, setMarkTrained] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const hasRoutines = useStretches().routines.length > 0;
+  const day = useMemo(
+    () =>
+      detectDayFocus(
+        log.exercises
+          .filter(({ sets }) => sets.some(isCompleted))
+          .flatMap(({ exerciseId }) => exerciseMap.get(exerciseId) ?? []),
+      ),
+    [log, exerciseMap],
+  );
   const canMark = attendance?.status !== 'trained';
 
   const save = async () => {
     setBusy(true);
-    const saved = await finishWorkout(log.id, {
+    onSaving(log);
+    const ok = await finishWorkout(log.id, {
       sessionRpe,
       cnsLoadScore: cnsLoad,
       debriefAr: debrief.trim(),
       markTrained: canMark && markTrained,
     });
     setBusy(false);
-    if (!saved) return onClose(); // The page behind shows what went wrong.
+    if (!ok) {
+      onSaving(undefined);
+      return onClose(); // The page behind shows what went wrong.
+    }
     stopRest();
-    onFinished();
+    // Nobody is told to stretch an injury.
+    if (hasRoutines && !painReports.some(({ isRedFlag }) => isRedFlag)) setSaved(true);
+    else onFinished();
   };
+
+  if (saved) {
+    return (
+      <SessionRoutineSheet
+        timing="post_static"
+        day={day}
+        header={
+          <p role="status" className="flex items-center gap-2 font-semibold text-accent">
+            <CircleCheck aria-hidden className="size-6 shrink-0" />
+            تمرينتك اتحفظت. نقفلها باستريتش؟
+          </p>
+        }
+        skipLabel="تخطي"
+        onClose={onFinished}
+      />
+    );
+  }
 
   return (
     <Sheet title="إنهاء التمرينة" onClose={onClose}>
