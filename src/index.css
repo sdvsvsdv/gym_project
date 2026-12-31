@@ -64,6 +64,26 @@
   }
 }
 
+/* A wizard step slides in from the reading end. */
+@layer components {
+  .step-in {
+    animation: step-in 220ms ease-out;
+  }
+
+  @keyframes step-in {
+    from {
+      opacity: 0;
+      transform: translateX(-1rem);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .step-in {
+      animation: none;
+    }
+  }
+}
+
 /* Bottom sheet built on <dialog>: slides in and out, instant where unsupported. */
 @layer components {
   .sheet {

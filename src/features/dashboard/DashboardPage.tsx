@@ -1,7 +1,9 @@
-import { Activity, CalendarCheck, Dumbbell, Flame, HeartPulse, Pill } from 'lucide-react';
+import { Activity, CalendarCheck, Dumbbell, Flame, HeartPulse, Pill, Target } from 'lucide-react';
 import { PageIntro } from '../../components/PageIntro.tsx';
 import { PreviewCard } from '../../components/PreviewCard.tsx';
 import { PreviewChip } from '../../components/PreviewChip.tsx';
+import { describeMix } from '../../config/profileOptions.ts';
+import { useProfile } from '../../db/profileStore.ts';
 
 const CHECK_IN = ['اتمرنت', 'يوم راحة', 'فاتني', 'نشاط خفيف'];
 const READINESS = ['النوم', 'الطاقة', 'وجع العضل'];
@@ -11,11 +13,39 @@ const SAMPLE_SETS = [
   { name: 'Leg Press', load: '160 kg × 12', effort: 'RPE 8' },
 ];
 
-/** Placeholder until task 1.2. */
+function Greeting() {
+  const { status, profile } = useProfile();
+  const name = <bdi className="wrap-anywhere">{profile?.nickname ?? 'بطل'}</bdi>;
+
+  return (
+    <>
+      <PageIntro>
+        {profile?.preferredTone === 'concise_pro' ? (
+          <>أهلاً {name}. ده ملخص يومك.</>
+        ) : (
+          <>أهلاً يا {name}! هنا هتلاقي يومك كله قدامك أول ما تفتح التطبيق.</>
+        )}
+      </PageIntro>
+      {profile && (
+        <p className="mb-4 flex items-start gap-2 text-sm text-ink-muted tabular-nums">
+          <Target aria-hidden className="size-5 shrink-0" />
+          <bdi dir="ltr">{describeMix(profile.goalMix)}</bdi>
+        </p>
+      )}
+      {status === 'unavailable' && (
+        <p role="status" className="mb-4 rounded-2xl border border-line bg-surface-raised p-4 leading-relaxed">
+          التطبيق شغال، بس المتصفح مانع الحفظ فمش هنفتكر بياناتك. لو فاتح تصفح خفي، افتحه من نافذة عادية.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Placeholder cards until task 1.2. */
 export function DashboardPage() {
   return (
     <>
-      <PageIntro>أهلاً يا بطل! هنا هتلاقي يومك كله قدامك أول ما تفتح التطبيق.</PageIntro>
+      <Greeting />
       <div className="space-y-3">
         <PreviewCard icon={CalendarCheck} title="تسجيل الحضور">
           <p>روحت الجيم النهارده ولا لأ؟</p>

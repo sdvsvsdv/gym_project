@@ -16,6 +16,7 @@ export const TABS: readonly Tab[] = [
 ];
 
 export const SETTINGS_PATH = '/settings';
+export const EDIT_PROFILE_PATH = '/profile';
 
 export function screenTitle(pathname: string): string {
   if (pathname === SETTINGS_PATH) return 'الإعدادات';

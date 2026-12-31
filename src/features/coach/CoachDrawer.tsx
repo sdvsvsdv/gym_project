@@ -1,11 +1,15 @@
 import { X } from 'lucide-react';
 import type { Ref } from 'react';
 import { PreviewChip } from '../../components/PreviewChip.tsx';
+import { describeMix } from '../../config/profileOptions.ts';
+import { useProfile } from '../../db/profileStore.ts';
 
 const PREVIEW_CHIPS = ['الجهاز زحمة، أبدّل بإيه؟', 'الوزن تقيل أوي', 'سخّنّي للتمرينة', 'المكمل ده مفيد؟'];
 
 /** Placeholder sheet until the real assistant lands in task 2.6. */
 export function CoachDrawer({ ref }: { ref: Ref<HTMLDialogElement> }) {
+  const profile = useProfile((state) => state.profile);
+
   return (
     <dialog
       ref={ref}
@@ -30,10 +34,17 @@ export function CoachDrawer({ ref }: { ref: Ref<HTMLDialogElement> }) {
             </button>
           </form>
         </div>
-        <p className="mt-2 rounded-2xl rounded-ss-md bg-surface-raised p-4 leading-relaxed">
-          أهلاً يا بطل، أنا الكوتش! لسه بسخّن. المساعد الذكي هيشتغل في المرحلة 2.6، وساعتها اسألني في أي
-          حاجة وانت في نص التمرينة.
-        </p>
+        <div className="mt-2 space-y-2 rounded-2xl rounded-ss-md bg-surface-raised p-4 leading-relaxed">
+          <p>
+            أهلاً يا <bdi className="wrap-anywhere">{profile?.nickname ?? 'بطل'}</bdi>، أنا الكوتش! لسه بسخّن.
+            المساعد الذكي هيشتغل في المرحلة 2.6، وساعتها اسألني في أي حاجة وانت في نص التمرينة.
+          </p>
+          {profile && (
+            <p className="text-ink-muted tabular-nums">
+              حافظ ميكسك: <bdi dir="ltr">{describeMix(profile.goalMix)}</bdi>
+            </p>
+          )}
+        </div>
         <p className="mt-4 mb-2 text-sm text-ink-muted">حاجات هتقدر تسألني فيها:</p>
         <div className="flex flex-wrap gap-2">
           {PREVIEW_CHIPS.map((label) => (
