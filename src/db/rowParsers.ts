@@ -34,10 +34,12 @@ import type {
   PainArea,
   ProgramDay,
   ProgramExerciseSlot,
+  ProgramSystemId,
   StretchRoutine,
   TweakKnobDef,
   TweakPerfTag,
   UserProfile,
+  WaveStep,
   WorkoutPrefs,
 } from './types.ts';
 
@@ -131,6 +133,10 @@ const exercise = object<Exercise>({
   localRefNote: optional(text),
 });
 
+const programSystem = oneOf<ProgramSystemId>({
+  linear: true, wendler_531: true, gzcl: true, texas_method: true, dup: true,
+  conjugate: true, sheiko_volume: true, rts_rpe: true, peaking: true,
+});
 const programDay = object<ProgramDay>({
   dayId: text,
   labelAr: text,
@@ -149,6 +155,10 @@ const programDay = object<ProgramDay>({
       isTopSet: optional(bool),
       backoffSets: optional(num),
       backoffDropPct: optional(num),
+      backoffRepRange: optional(text),
+      percentBase: optional(oneOf({ '1rm': true, training_max: true })),
+      capRpe: optional(num),
+      waves: optional(list(list(object<WaveStep>({ percent: num, reps: num, isAmrap: optional(bool) })))),
       notesAr: optional(text),
     }),
   ),
@@ -233,6 +243,10 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
     days: list(programDay),
     isActive: bool,
     activatedAt: optional(timestamp),
+    programSystem: optional(programSystem),
+    commitmentWeeks: optional(num),
+    startedAt: optional(timestamp),
+    baseline1RM: optional(record(big3, num)),
     createdAt: timestamp,
     updatedAt: timestamp,
   }),

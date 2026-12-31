@@ -1,9 +1,8 @@
-import { ChartNoAxesCombined, Check, ChevronLeft, Copy, Play, Target, Trash2, WandSparkles } from 'lucide-react';
+import { Check, ChevronLeft, Copy, Dumbbell, Play, Trash2, WandSparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ACTIVE_WORKOUT_PATH, NEW_PROGRAM_PATH, programPath } from '../../app/navigation.ts';
+import { ACTIVE_WORKOUT_PATH, NEW_PROGRAM_PATH, POWERLIFTING_PATH, programPath } from '../../app/navigation.ts';
 import { PageIntro } from '../../components/PageIntro.tsx';
-import { PreviewCard } from '../../components/PreviewCard.tsx';
 import { ConfirmSheet } from '../../components/Sheet.tsx';
 import { Toast } from '../../components/Toast.tsx';
 import { describeMix, WEEKDAYS } from '../../config/profileOptions.ts';
@@ -13,10 +12,12 @@ import type { TrainingProgram } from '../../db/types.ts';
 import { nextDayLine } from '../../engine/coachRules.ts';
 import { analyzePlannedProgram, daysLabel, STARTER_TEMPLATES } from '../../engine/programEngine.ts';
 import { scheduledWeekdays } from '../../engine/programSchedule.ts';
+import { programOnDate } from '../../engine/slotLoads.ts';
 import { addDays, weekdayOf } from '../../utils/dates.ts';
 import { useToday } from '../../utils/useToday.ts';
 import { clearNotice, selectActive, useWorkouts } from '../workout/workoutStore.ts';
 import { usePrograms, useTodaySchedule } from './activeProgram.ts';
+import { CommitmentCard } from './CommitmentCard.tsx';
 import { PlanSummary } from './PlanAudit.tsx';
 import {
   clearProgramNotice,
@@ -26,6 +27,7 @@ import {
   setActiveProgram,
   useProgramNotice,
 } from './programStore.ts';
+import { useSwitchGuard } from './SwitchGuard.tsx';
 import { useStartPlanned } from './useStartPlanned.ts';
 
 const clearNotices = () => {
@@ -42,7 +44,7 @@ function ActiveProgramCard({ program }: { program: TrainingProgram }) {
   const openSession = useWorkouts(selectActive);
   const exercises = useExercises((state) => state.exercises);
   const profile = useProfile((state) => state.profile);
-  const audit = useMemo(() => analyzePlannedProgram(program, exercises, profile), [program, exercises, profile]);
+  const audit = useMemo(() => analyzePlannedProgram(programOnDate(program, today), exercises, profile), [program, today, exercises, profile]);
   const weekdays = scheduledWeekdays(program);
   const sunday = addDays(today, -weekdayOf(today));
   const doneIds = new Set(
@@ -119,11 +121,18 @@ function ActiveProgramCard({ program }: { program: TrainingProgram }) {
           تعديل
         </Link>
       </div>
+      <CommitmentCard program={program} />
     </section>
   );
 }
 
-function SavedProgram({ program, onDelete }: { program: TrainingProgram; onDelete: () => void }) {
+interface SavedProgramProps {
+  program: TrainingProgram;
+  onActivate: () => void;
+  onDelete: () => void;
+}
+
+function SavedProgram({ program, onActivate, onDelete }: SavedProgramProps) {
   const iconButton = 'grid size-11 shrink-0 place-items-center rounded-xl border border-line active:bg-surface-raised';
   const textButton = 'flex min-h-11 flex-1 items-center justify-center rounded-xl border px-2 text-sm font-semibold';
   return (
@@ -148,7 +157,7 @@ function SavedProgram({ program, onDelete }: { program: TrainingProgram; onDelet
         ) : (
           <button
             type="button"
-            onClick={() => void setActiveProgram(program.id)}
+            onClick={onActivate}
             className={`${textButton} border-accent/60 text-accent active:bg-accent/10`}
           >
             فعّله
@@ -180,6 +189,7 @@ export function ProgramsPage() {
   const programNotice = useProgramNotice((state) => state.notice);
   // Starting a session from here reports through the workout store.
   const workoutNotice = useWorkouts((state) => state.notice);
+  const guard = useSwitchGuard();
   const [deleting, setDeleting] = useState<TrainingProgram>();
   if (status === 'loading' || libraryStatus === 'loading') return null; // A few milliseconds.
 
@@ -211,6 +221,21 @@ export function ProgramsPage() {
           <ChevronLeft aria-hidden className="size-5 shrink-0" />
         </Link>
 
+        <Link
+          to={POWERLIFTING_PATH}
+          data-powerlifting-entry
+          className="flex min-h-16 items-center gap-3 rounded-2xl border border-accent/60 bg-surface px-4 py-3 active:bg-surface-raised"
+        >
+          <Dumbbell aria-hidden className="size-6 shrink-0 text-accent" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-bold">ركن الـ&nbsp;Powerlifting</span>
+            <span className="block text-sm leading-relaxed text-ink-muted">
+              9 أنظمة مشهورة، حاسبة الـ&nbsp;1RM، وحل للنقطة اللي بتقف فيها.
+            </span>
+          </span>
+          <ChevronLeft aria-hidden className="size-5 shrink-0 text-ink-muted" />
+        </Link>
+
         {programs.length > 0 && (
           <section aria-labelledby="saved-title">
             <h2 id="saved-title" className="mt-5 mb-2 text-lg font-bold">
@@ -218,7 +243,12 @@ export function ProgramsPage() {
             </h2>
             <ul className="space-y-2">
               {programs.map((program) => (
-                <SavedProgram key={program.id} program={program} onDelete={() => setDeleting(program)} />
+                <SavedProgram
+                  key={program.id}
+                  program={program}
+                  onActivate={() => guard.ask(() => void setActiveProgram(program.id))}
+                  onDelete={() => setDeleting(program)}
+                />
               ))}
             </ul>
           </section>
@@ -251,15 +281,9 @@ export function ProgramsPage() {
             ))}
           </ul>
         </section>
-
-        <PreviewCard icon={ChartNoAxesCombined} title="بلوك القوة">
-          <p>أوزان محسوبة من الـ&nbsp;1RM، من أول التجميع لحد الـ&nbsp;Peaking والـ&nbsp;Deload.</p>
-        </PreviewCard>
-        <PreviewCard icon={Target} title="نقطة الوقوف">
-          <p>قول لنا الرفعة بتقف منك فين، ونختارلك التمرين اللي يقويها.</p>
-        </PreviewCard>
       </div>
 
+      {guard.sheet}
       {deleting && (
         <ConfirmSheet
           title="تمسح البرنامج؟"

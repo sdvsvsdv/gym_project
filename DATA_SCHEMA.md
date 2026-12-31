@@ -148,6 +148,12 @@ export interface Exercise {
 
 ### 2.3 `programs` (indexes: `id, name`)
 ```ts
+export interface WaveStep {
+  percent: number;             // Of `percentBase`
+  reps: number;
+  isAmrap?: boolean;           // As many clean reps as possible, `reps` at least
+}
+
 export interface ProgramExerciseSlot {
   slotId: string;
   exerciseId: string;
@@ -159,6 +165,10 @@ export interface ProgramExerciseSlot {
   isTopSet?: boolean;          // Powerlifting top set + back-off support
   backoffSets?: number;
   backoffDropPct?: number;     // e.g. 10 (% drop from top set)
+  backoffRepRange?: string;    // Missing: same reps as the top set
+  percentBase?: '1rm' | 'training_max'; // What the percentages are of. Missing: '1rm'. Training max = 90% of it
+  capRpe?: number;             // With percentages: stop adding weight above this RPE
+  waves?: WaveStep[][];        // Sets of each week, one inner list per week, repeated in a cycle. Replaces targetSets, repRange and targetValue
   notesAr?: string;
 }
 
@@ -172,6 +182,11 @@ export interface ProgramDay {
   postStretchRoutineId?: string;
 }
 
+/** Classic powerlifting systems. Their rules live in `powerliftingEngine.ts`. */
+export type ProgramSystemId =
+  | 'linear' | 'wendler_531' | 'gzcl' | 'texas_method' | 'dup'
+  | 'conjugate' | 'sheiko_volume' | 'rts_rpe' | 'peaking';
+
 export interface TrainingProgram {
   id: string;
   name: string;
@@ -179,16 +194,20 @@ export interface TrainingProgram {
   goalMixSnapshot: Record<Discipline, number>;
   blockType?: 'accumulation' | 'strength' | 'peaking' | 'deload' | 'general';
   weekCount: number;
-  currentWeek: number;
+  currentWeek: number;         // Week it starts from. The live one is derived from `startedAt`
   days: ProgramDay[];
   isActive: boolean;
   activatedAt?: ISOTimestamp;  // Days before it never count as missed
+  programSystem?: ProgramSystemId;
+  commitmentWeeks?: number;    // Weeks the user agreed to stay on it
+  startedAt?: ISOTimestamp;    // First week of the commitment and of `waves`. Kept over a short stop
+  baseline1RM?: Partial<Record<Big3Family, number>>; // kg, best known when it started
   createdAt: ISOTimestamp;
   updatedAt: ISOTimestamp;
 }
 ```
 
-> **Planned for task 2.2 (not in `types.ts` yet):** optional `programSystem?: string` (e.g. `"5_3_1"`, `"gzcl"`) and `commitmentWeeks?: number`. Neither needs an index.
+> Everything about systems, commitment and waves is optional and never indexed, so the database stays at version 1 and older backups still load.
 
 ### 2.4 `workoutLogs` (indexes: `id, date, programDayId, startedAt`)
 ```ts

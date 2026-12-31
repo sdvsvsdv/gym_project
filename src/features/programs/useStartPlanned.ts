@@ -10,8 +10,8 @@ export function useStartPlanned() {
   const navigate = useNavigate();
   return async (program: TrainingProgram, day: ProgramDay, isCondensed: boolean): Promise<void> => {
     const exerciseMap = new Map(useExercises.getState().exercises.map((exercise) => [exercise.id, exercise]));
-    const estimated1RM = useProfile.getState().profile?.estimated1RM;
-    if (await startPlannedWorkout(program, day, isCondensed, exerciseMap, estimated1RM)) {
+    const { profile } = useProfile.getState();
+    if (await startPlannedWorkout(program, day, isCondensed, exerciseMap, profile?.estimated1RM, profile?.unit ?? 'kg')) {
       void navigate(ACTIVE_WORKOUT_PATH);
     }
   };

@@ -6,6 +6,7 @@ import { useExercises } from '../../db/exerciseStore.ts';
 import { useProfile } from '../../db/profileStore.ts';
 import type { TrainingProgram } from '../../db/types.ts';
 import { resolveTodaySchedule, trainingWeekdays, type TodaySchedule } from '../../engine/programSchedule.ts';
+import { programOnDate } from '../../engine/slotLoads.ts';
 import { useToday } from '../../utils/useToday.ts';
 import { useAttendance } from '../dashboard/attendanceStore.ts';
 import { useWorkouts } from '../workout/workoutStore.ts';
@@ -57,7 +58,7 @@ export function useTodaySchedule(): TodaySchedule | undefined {
   return useMemo(() => {
     if (!program) return undefined;
     const exerciseMap = new Map(exercises.map((exercise) => [exercise.id, exercise]));
-    return resolveTodaySchedule({ program, attendance, logs, todayDate, exerciseMap });
+    return resolveTodaySchedule({ program: programOnDate(program, todayDate), attendance, logs, todayDate, exerciseMap });
   }, [program, attendance, logs, todayDate, exercises]);
 }
 

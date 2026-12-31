@@ -32,7 +32,9 @@ export function EditorShell({ title, leave, onLeave, footer, children }: EditorS
       <header className="sticky top-0 z-20 border-b border-line bg-canvas pt-[env(safe-area-inset-top)]">
         <div className={`flex h-(--header-height) items-center gap-1 ${leave === 'back' ? 'ps-1 pe-4' : 'ps-4 pe-2'}`}>
           {leave === 'back' && button}
-          <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{title}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-xl font-bold">
+            <bdi>{title}</bdi>
+          </h1>
           {leave === 'close' && button}
         </div>
       </header>

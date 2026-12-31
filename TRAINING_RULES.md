@@ -63,7 +63,7 @@
 
 ---
 
-## 4. Powerlifting Programming Matrix (`powerlifting.ts`)
+## 4. Powerlifting Programming Matrix (`powerliftingEngine.ts`, `slotLoads.ts`)
 
 ### e1RM Calculation (Epley formula, valid for reps 1–10; cap high-rep estimates!)
 $$\text{e1RM} = \begin{cases} W & \text{if } R = 1 \\ W \times (1 + R / 30) & \text{if } 2 \le R \le 10 \end{cases}$$

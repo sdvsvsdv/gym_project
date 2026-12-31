@@ -1,4 +1,3 @@
-import { ArrowLeftRight, ChevronDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { PROGRAMS_PATH } from '../../app/navigation.ts';
@@ -6,11 +5,9 @@ import { useGoBack } from '../../app/useGoBack.ts';
 import { ChoiceChip } from '../../components/ChoiceChip.tsx';
 import { Group, TextField } from '../../components/fields.tsx';
 import { Toast } from '../../components/Toast.tsx';
-import { WEEKDAYS } from '../../config/profileOptions.ts';
 import { useExercises } from '../../db/exerciseStore.ts';
 import { useProfile } from '../../db/profileStore.ts';
-import type { Exercise, ProgramDay, UserProfile } from '../../db/types.ts';
-import { exercisesLabel } from '../../engine/coachRules.ts';
+import type { Exercise, UserProfile } from '../../db/types.ts';
 import {
   analyzePlannedProgram,
   generateProgramFromProfile,
@@ -19,7 +16,6 @@ import {
   pickWeekdays,
   STARTER_TEMPLATES,
   type StarterTemplate,
-  type Substitution,
 } from '../../engine/programEngine.ts';
 import { GoalStep } from '../onboarding/GoalStep.tsx';
 import { createDraft } from '../onboarding/profileDraft.ts';
@@ -28,7 +24,8 @@ import { useWorkouts } from '../workout/workoutStore.ts';
 import { EditorShell, outlineButton, primaryButton } from './EditorShell.tsx';
 import { PlanAudit } from './PlanAudit.tsx';
 import { clearProgramNotice, createProgram, useProgramNotice } from './programStore.ts';
-import { SlotTarget } from './SlotTarget.tsx';
+import { DayPreview } from './DayPreview.tsx';
+import { useSwitchGuard } from './SwitchGuard.tsx';
 
 const NAME_LIMIT = 60;
 
@@ -42,67 +39,6 @@ export function ProgramGeneratorPage() {
   if (status === 'unavailable') return <Navigate to={PROGRAMS_PATH} replace />;
   const template = STARTER_TEMPLATES.find(({ id }) => id === params.get('template'));
   return <Generator exercises={exercises} profile={profile} template={template} />;
-}
-
-const REASON_LABELS: Record<Substitution['reason'], string> = {
-  preferred: 'بديلك المفضّل',
-  equipment: 'على قد معداتك',
-};
-
-interface DayPreviewProps {
-  day: ProgramDay;
-  exerciseMap: ReadonlyMap<string, Exercise>;
-  substitutions: ReadonlyMap<string, Substitution>;
-  startsOpen: boolean;
-}
-
-function DayPreview({ day, exerciseMap, substitutions, startsOpen }: DayPreviewProps) {
-  const swapped = day.slots.filter(({ slotId }) => substitutions.has(slotId)).length;
-  return (
-    <details open={startsOpen} data-preview-day className="group rounded-2xl border border-line bg-surface px-4">
-      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold wrap-anywhere">
-            <bdi dir="rtl">{day.labelAr}</bdi>
-          </span>
-          <span className="block text-sm text-ink-muted">
-            {[
-              day.weekday !== undefined && WEEKDAYS[day.weekday],
-              exercisesLabel(day.slots.length),
-              swapped > 0 && `${swapped} متبدّلة`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        </span>
-        <ChevronDown aria-hidden className="size-5 shrink-0 text-ink-muted group-open:rotate-180" />
-      </summary>
-      <ul className="divide-y divide-line border-t border-line">
-        {day.slots.map((slot) => {
-          const swap = substitutions.get(slot.slotId);
-          return (
-            <li key={slot.slotId} data-slot-exercise={slot.exerciseId} className="py-2.5">
-              <span className="block leading-snug font-medium wrap-anywhere">
-                {exerciseMap.get(slot.exerciseId)?.nameAr}
-              </span>
-              <span className="block text-sm text-ink-muted">
-                <SlotTarget slot={slot} />
-              </span>
-              {swap && (
-                <span
-                  data-swapped={swap.reason}
-                  className="mt-1 flex w-fit items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent"
-                >
-                  <ArrowLeftRight aria-hidden className="size-3 shrink-0" />
-                  {REASON_LABELS[swap.reason]} بدل {exerciseMap.get(swap.fromId)?.nameAr}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </details>
-  );
 }
 
 interface GeneratorProps {
@@ -131,6 +67,7 @@ function Generator({ exercises, profile, template }: GeneratorProps) {
     };
   });
   const [saving, setSaving] = useState(false);
+  const guard = useSwitchGuard();
   const update = (changes: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...changes }));
 
   const exerciseMap = useMemo(() => new Map(exercises.map((exercise) => [exercise.id, exercise])), [exercises]);
@@ -173,7 +110,7 @@ function Generator({ exercises, profile, template }: GeneratorProps) {
         onLeave={goBack}
         footer={
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={saving} onClick={() => void save(true)} className={primaryButton}>
+            <button type="button" disabled={saving} onClick={() => guard.ask(() => void save(true))} className={primaryButton}>
               فعّل البرنامج ده
             </button>
             <button type="button" disabled={saving} onClick={() => void save(false)} className={outlineButton}>
@@ -243,6 +180,7 @@ function Generator({ exercises, profile, template }: GeneratorProps) {
           <PlanAudit audit={preview.audit} />
         </div>
       </EditorShell>
+      {guard.sheet}
       <Toast low notice={notice} onClose={clearProgramNotice} />
     </>
   );

@@ -6,7 +6,8 @@ import { Toast } from '../../components/Toast.tsx';
 import { useExercises } from '../../db/exerciseStore.ts';
 import { useProfile } from '../../db/profileStore.ts';
 import type { Exercise, LoggedExercise, WorkoutLog } from '../../db/types.ts';
-import { condensedSets, plannedSets } from '../../engine/programSchedule.ts';
+import { condensedSets } from '../../engine/programSchedule.ts';
+import { plannedSets, programWeek, slotForWeek, trimSlot } from '../../engine/slotLoads.ts';
 import { swapRootId, type SwapRequest } from '../../engine/swapEngine.ts';
 import { detectDayFocus, isAlreadyWarm } from '../../engine/warmupEngine.ts';
 import { isCompleted } from '../../engine/workoutMath.ts';
@@ -107,15 +108,16 @@ function ActiveWorkout({ log, onFinishing }: ActiveWorkoutProps) {
     () => detectDayFocus(log.exercises.flatMap(({ exerciseId }) => exerciseMap.get(exerciseId) ?? [])),
     [log.exercises, exerciseMap],
   );
-  const slots = usePrograms(({ programs }) => programs.find(({ id }) => id === log.programId))?.days.find(
-    ({ dayId }) => dayId === log.programDayId,
-  )?.slots;
+  const program = usePrograms(({ programs }) => programs.find(({ id }) => id === log.programId));
+  const slots = program?.days.find(({ dayId }) => dayId === log.programDayId)?.slots;
   /** After a swap for today only, the slot is still about the planned exercise. */
   const targetOf = (logged: LoggedExercise) => {
     const slotOf = (id: string) => slots?.find(({ exerciseId }) => exerciseId === id);
-    const slot = slotOf(logged.exerciseId) ?? slotOf(swapRootId(logged));
-    if (!slot) return undefined;
-    return { slot, sets: log.isCondensed ? condensedSets(slot, exerciseMap.get(slot.exerciseId)) : plannedSets(slot) };
+    const stored = slotOf(logged.exerciseId) ?? slotOf(swapRootId(logged));
+    if (!program || !stored) return undefined;
+    const planned = slotForWeek(stored, programWeek(program, log.date));
+    const slot = log.isCondensed ? trimSlot(planned, condensedSets(planned, exerciseMap.get(planned.exerciseId))) : planned;
+    return { slot, sets: plannedSets(slot) };
   };
   const doneSets = log.exercises.flatMap(({ sets }) => sets).filter(isCompleted).length;
   const hasSets = log.exercises.some(({ sets }) => sets.some(isCompleted));

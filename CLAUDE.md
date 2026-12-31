@@ -32,7 +32,9 @@ It is **NOT** a cold static tracker ("fill form → get number"). It MUST feel l
 │   ├── db/                   # Dexie setup, migrations, seed data, export/import JSON
 │   ├── engine/               # Pure TS logic (NO React imports!):
 │   │   ├── volumeEngine.ts   # Direct/indirect sets, readiness, joints, overlaps
-│   │   ├── powerlifting.ts   # %1RM, RPE/RIR, e1RM, variation selector
+│   │   ├── powerliftingEngine.ts # Systems generator, zones, sticking points, commitment (lazy)
+│   │   ├── powerliftingSystems.ts # The 9 classic systems as data (lazy)
+│   │   ├── slotLoads.ts      # %1RM/TM weights, back-offs, waves, program week (main bundle)
 │   │   ├── programEngine.ts  # Program generator, templates, planned weekly audit (lazy)
 │   │   ├── programSchedule.ts # Today's session, shift/skip/condense (main bundle)
 │   │   ├── swapEngine.ts     # Smart & supported-alternative ranking

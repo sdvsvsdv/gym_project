@@ -54,11 +54,12 @@
   - Interactive **Goal Mixer** (combine % Powerlifting + % Hypertrophy + % CrossFit + add-on modules for Grip / Mobility / Core / Minor Muscles) → generates/edits a weekly split respecting fatigue rules from `TRAINING_RULES.md`.
   - Engine: `programEngine.ts` (generator, 5 starter templates, planned weekly audit) and `programSchedule.ts` (today's session, shift/skip/condense).
   - Screens in `src/features/programs/`: hub, generator (`/programs/new`), editor (`/programs/:id`). The active program feeds the workout tab, the daily briefing and `بدّل واحفظ في جدولي`.
-- [ ] **2.2 Powerlifting Programming Engine:**
-  - Pure engine `src/engine/powerlifting.ts`: `%1RM` table generator (100% test / 90% heavy / 80% working / 70% technique), RPE↔%1RM conversion, phase logic (Accumulation / Strength / Peaking / Deload), set-count rules (when to do 1 vs 2 vs 3+ top/back-off sets).
+- [x] **2.2 Powerlifting Programming Engine:**
+  - Pure engines `powerliftingEngine.ts` (lazy), `powerliftingSystems.ts` (the 9 systems as data) and `slotLoads.ts` (weights and weeks, main bundle): `%1RM` table generator (100% test / 90% heavy / 80% working / 70% technique), RPE↔%1RM conversion, phase logic (Accumulation / Strength / Peaking / Deload), set-count rules (when to do 1 vs 2 vs 3+ top/back-off sets).
   - **Diverse classic systems** (`programSystem`): Linear Progression, 5/3/1, GZCL, Texas Method, DUP, Conjugate/Westside, High-Volume/Sheiko-style, RTS/RPE, Peaking. Rules in `TRAINING_RULES.md` section 4.
   - **Program commitment window** (`commitmentWeeks`, e.g., 12–16 weeks / 3–4 months) agreed with the user up front; tracks progress and does not suggest a switch before it ends (pain/red flags excepted).
   - **Sticking-Point Variation Selector:** user picks where lift stalls (e.g., Squat bottom/hole vs mid-way; Bench off chest vs lockout; Deadlift floor vs knee) → recommends pause/tempo/pin/deficit/board variations and integrates them into the block.
+  - Screens in `src/features/programs/powerlifting/`: `/programs/powerlifting` (systems, calculator, sticking points) and `/programs/powerlifting/:systemId`. The commitment card, its `اليوم` hint and the switch prompt live in `src/features/programs/`.
 - [ ] **2.3 Guides Hub (`الأدلة`):**
   - **Equipment Guide:** Lifting belt sizing + **per-lift placement, tightness & bracing differences for Squat vs Bench vs Deadlift** (SVG diagram for each), lifting straps (lasso/figure-8/sizing), wrist wraps, knee sleeves, chalk, shoes (flats vs lifters) — interactive checklists + SVG diagrams.
   - **Discipline Minor Muscles Checklist:** Neck, tibialis anterior, soleus, rotator cuff, rear delts, adductors, forearms/grip, obliques/TVA, spinal erectors — mapped to user's selected goal mix.

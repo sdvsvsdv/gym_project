@@ -8,27 +8,14 @@ import type {
   WorkoutLog,
 } from '../db/types.ts';
 import { addDays, toISODate, weekdayOf } from '../utils/dates.ts';
+import { plannedSets, trimSlot } from './slotLoads.ts';
+
+export { plannedSets, repBounds } from './slotLoads.ts';
 
 // Which day of the active program is due, and what a missed day does to the rest
 // (TRAINING_RULES.md section 2). Kept apart from the generator, because the first screens need it.
 
 type ExerciseMap = ReadonlyMap<string, Pick<Exercise, 'isCompound' | 'big3Family' | 'cnsCost'>>;
-
-// --- Targets of a slot ---
-
-const MAX_SETS = 20;
-
-/** Rows a slot asks for: its sets, plus the back-offs after a top set. */
-export function plannedSets({ targetSets, backoffSets = 0 }: ProgramExerciseSlot): number {
-  const sets = Math.floor(targetSets + backoffSets);
-  return Number.isFinite(sets) ? Math.min(MAX_SETS, Math.max(0, sets)) : 0;
-}
-
-/** Numbers of a range such as `6-8`. `undefined` for `AMRAP` and the like. */
-export function repBounds(repRange: string): { low: number; high: number } | undefined {
-  const [low, high = low] = (repRange.match(/\d+/g) ?? []).map(Number);
-  return low === undefined || high === undefined || low < 1 ? undefined : { low, high: Math.max(low, high) };
-}
 
 // --- Condensed session ---
 
@@ -62,8 +49,7 @@ export function condenseDay(day: ProgramDay, exerciseMap: ExerciseMap): { day: P
     const after = kept.has(slot) ? condensedSets(slot, exerciseMap.get(slot.exerciseId)) : 0;
     if (after < before) trimmed.push({ exerciseId: slot.exerciseId, sets: before - after, dropped: after === 0 });
     if (after === 0) return [];
-    const targetSets = Math.min(slot.targetSets, after);
-    return [{ ...slot, targetSets, ...(slot.backoffSets !== undefined && { backoffSets: after - targetSets }) }];
+    return [trimSlot(slot, after)];
   });
   return { day: { ...day, slots }, trimmed };
 }

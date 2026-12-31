@@ -14,7 +14,8 @@ import type {
 } from '../db/types.ts';
 import { addDays } from '../utils/dates.ts';
 import { normalizeMix, type GoalMix } from './goalMix.ts';
-import { plannedSets, repBounds, scheduledWeekdays } from './programSchedule.ts';
+import { plannedSets, scheduledWeekdays } from './programSchedule.ts';
+import { slotEfforts } from './slotLoads.ts';
 import { hasEquipmentFor, rankSwapCandidates } from './swapEngine.ts';
 import {
   buildVolumeReport,
@@ -30,7 +31,6 @@ import {
   calculateSessionCnsLoad,
   cnsTier,
   intensityMultiplier,
-  rirToRpe,
   weeklyCnsTier,
   type CnsTier,
   type WeeklyCnsTier,
@@ -631,7 +631,16 @@ const hasHeavyHinge = ({ slots }: DraftDay) => slots.some(({ exercise }) => heav
 
 /** Order of days with the fewest clashes on days right after each other. Ties keep the order of the split. */
 function arrangeDays(days: readonly DraftDay[], weekdays: readonly number[], exerciseMap: ExerciseMap): DraftDay[] {
-  const planned = days.map(({ slots }) => plannedStrain(slots.map(({ slot }) => slot), exerciseMap));
+  return bestDayOrder(days.map(({ slots }) => slots.map(({ slot }) => slot)), weekdays, exerciseMap).map((index) => days[index]!);
+}
+
+/** Index of the day that goes on each weekday. */
+export function bestDayOrder(
+  days: readonly (readonly ProgramExerciseSlot[])[],
+  weekdays: readonly number[],
+  exerciseMap: ExerciseMap,
+): number[] {
+  const planned = days.map((slots) => plannedStrain(slots, exerciseMap));
   const clash = planned.map((first) =>
     planned.map((second) => {
       const { kinds, spinal } = plannedOverlap(first, second);
@@ -652,7 +661,7 @@ function arrangeDays(days: readonly DraftDay[], weekdays: readonly number[], exe
     for (const day of left) visit([...order, day], left.filter((other) => other !== day));
   };
   visit([], best.order);
-  return best.order.map((index) => days[index]!);
+  return best.order;
 }
 
 /** Sets given up at most, over the whole week. */
@@ -748,20 +757,10 @@ function plannedLog(slots: readonly ProgramExerciseSlot[], weekday: number, id =
     titleAr: '',
     startedAt: at,
     endedAt: at,
-    exercises: slots.map((slot) => {
-      const { intensityType, targetValue } = slot;
-      const known = typeof targetValue === 'number' && Number.isFinite(targetValue) ? targetValue : undefined;
-      const set: LoggedSet = {
-        setId: '',
-        weight: 0,
-        reps: repBounds(slot.repRange)?.low ?? 0,
-        completedAt: at,
-        ...(known !== undefined && intensityType === 'rpe' && { rpe: known }),
-        ...(known !== undefined && intensityType === 'rir' && { rpe: rirToRpe(known) }),
-        ...(known !== undefined && intensityType === 'percent_1rm' && { percent1RM: known }),
-      };
-      return { exerciseId: slot.exerciseId, sets: Array.from({ length: plannedSets(slot) }, () => set) };
-    }),
+    exercises: slots.map((slot) => ({
+      exerciseId: slot.exerciseId,
+      sets: slotEfforts(slot).map((effort): LoggedSet => ({ setId: '', weight: 0, completedAt: at, ...effort })),
+    })),
   };
 }
 

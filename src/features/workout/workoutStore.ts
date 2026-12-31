@@ -16,7 +16,7 @@ import type {
   WorkoutPrefs,
 } from '../../db/types.ts';
 import { isPainRedFlag } from '../../engine/coachRules.ts';
-import { plannedSets, repBounds } from '../../engine/programSchedule.ts';
+import { followingWeight, prescribeSets } from '../../engine/slotLoads.ts';
 import {
   applySwapToProgram,
   swapInSession,
@@ -36,6 +36,7 @@ import {
   type SetChanges,
 } from '../../engine/workoutMath.ts';
 import { toISODate } from '../../utils/dates.ts';
+import type { WeightUnit } from '../../utils/numbers.ts';
 import { logDay } from '../dashboard/attendanceStore.ts';
 
 export const DEFAULT_PREFS: WorkoutPrefs = {
@@ -156,26 +157,9 @@ async function openSession(
 
 export const startWorkout = () => openSession(async () => ({ titleAr: 'تمرينة حرة', exercises: [] }));
 
-/** Plates come in steps of 2.5 kg. */
-const toPlates = (kg: number) => Math.round(kg / 2.5) * 2.5;
-
-/** What a planned row starts with: last time's weight, and its reps as far as the target allows. */
-function plannedNumbers(
-  { repRange, intensityType, targetValue }: ProgramExerciseSlot,
-  last: Pick<LoggedSet, 'weight' | 'reps'> | undefined,
-  ref1RMKg: number | undefined,
-): Pick<LoggedSet, 'weight' | 'reps'> {
-  const target = repBounds(repRange);
-  const fromMax = intensityType === 'percent_1rm' && targetValue && ref1RMKg ? toPlates((ref1RMKg * targetValue) / 100) : 0;
-  return {
-    weight: fromMax || (last?.weight ?? 0),
-    reps: target ? Math.min(target.high, Math.max(target.low, last?.reps ?? 0)) : (last?.reps ?? 0),
-  };
-}
-
 /**
  * Starts a day of the program with its exercises and an open row for every planned set. Nothing in it
- * counts until a set is completed. `day` may be a condensed copy of the real one.
+ * counts until a set is completed. `day` is the one of the current week, and may be a condensed copy.
  */
 export function startPlannedWorkout(
   program: Pick<TrainingProgram, 'id'>,
@@ -183,6 +167,7 @@ export function startPlannedWorkout(
   isCondensed: boolean,
   exerciseMap: ReadonlyMap<string, Exercise>,
   estimated1RM: UserProfile['estimated1RM'] | undefined,
+  unit: WeightUnit,
 ): Promise<string | undefined> {
   const { logs } = useWorkouts.getState();
   // A card is found by its exercise, so one planned twice gets a single card. A deleted one has nothing to show.
@@ -199,8 +184,8 @@ export function startPlannedWorkout(
       slots.map(async (slot) => {
         const { exerciseId } = slot;
         const ref1RMKg = reference1RM(exerciseMap.get(exerciseId), estimated1RM, logs)?.kg;
-        const numbers = plannedNumbers(slot, lastPerformance(logs, exerciseId)?.sets[0], ref1RMKg);
-        const sets = Array.from({ length: Math.max(1, plannedSets(slot)) }, () => mergeSet(newSet(numbers), {}, ref1RMKg));
+        const rows = prescribeSets(slot, ref1RMKg, unit, lastPerformance(logs, exerciseId)?.sets[0]);
+        const sets = (rows.length > 0 ? rows : [undefined]).map((row) => mergeSet(newSet(row), {}, ref1RMKg));
         return withTweaksSnapshot({ exerciseId, sets }, await readSweetSpots(exerciseId));
       }),
     ),
@@ -373,19 +358,26 @@ export const updateSet = (
     sets: exercise.sets.map((set) => (set.setId === setId ? mergeSet(set, change(set), ref1RMKg) : set)),
   }));
 
-/** Marks a set as done. Later rows that still have no weight take this one's. */
-export const completeSet = (logId: string, exerciseId: string, setId: string, ref1RMKg: number | undefined) =>
+/** Marks a set as done. Later rows without a weight follow it, and so do the back-offs of a top set. */
+export const completeSet = (
+  logId: string,
+  exerciseId: string,
+  setId: string,
+  ref1RMKg: number | undefined,
+  plan: { slot: ProgramExerciseSlot | undefined; unit: WeightUnit },
+) =>
   editExercise(logId, exerciseId, (exercise) => {
     const index = exercise.sets.findIndex((set) => set.setId === setId);
     const done = exercise.sets[index];
     if (!done) return exercise;
-    const needsWeight = (set: LoggedSet) => !isCompleted(set) && !set.isWarmup && set.weight === 0;
+    const workingIndex = (at: number) => exercise.sets.slice(0, at).filter(({ isWarmup }) => !isWarmup).length;
     return {
       ...exercise,
       sets: exercise.sets.map((set, i) => {
         if (i === index) return mergeSet(set, { completedAt: new Date().toISOString() }, ref1RMKg);
-        const follows = i > index && !done.isWarmup && done.weight > 0 && needsWeight(set);
-        return follows ? mergeSet(set, { weight: done.weight }, ref1RMKg) : set;
+        if (i < index || done.isWarmup || set.isWarmup || isCompleted(set)) return set;
+        const weight = followingWeight(plan.slot, workingIndex(index), workingIndex(i), done.weight, set.weight === 0, plan.unit);
+        return weight === undefined ? set : mergeSet(set, { weight }, ref1RMKg);
       }),
     };
   });

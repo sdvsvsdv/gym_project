@@ -12,6 +12,7 @@ import type {
   UserProfile,
   WorkoutLog,
 } from '../../../db/types.ts';
+import { LoadHint } from '../../programs/LoadHint.tsx';
 import { SlotTarget } from '../../programs/SlotTarget.tsx';
 import { TweakStrip } from '../../tweaks/components/TweakStrip.tsx';
 import { getMidSetCoachReply, setsLabel } from '../../../engine/coachRules.ts';
@@ -85,7 +86,7 @@ export function SessionExercise(props: SessionExerciseProps) {
   const complete = (set: LoggedSet) => {
     if (set.reps < 1) return setPicked(set.setId);
     setPicked(undefined);
-    void completeSet(log.id, exerciseId, set.setId, reference?.kg);
+    void completeSet(log.id, exerciseId, set.setId, reference?.kg, { slot: target?.slot, unit });
     setRound((current) => current + 1);
     // Straight from the tap, which is what allows the beep later.
     const restSec = target?.slot.restSec ?? prefs.restSec;
@@ -131,9 +132,10 @@ export function SessionExercise(props: SessionExerciseProps) {
               <p>
                 <span className="text-ink-muted">الهدف:</span>{' '}
                 <span className="font-semibold">
-                  <SlotTarget slot={target.slot} sets={target.sets} />
+                  <SlotTarget slot={target.slot} />
                 </span>
               </p>
+              <LoadHint slot={target.slot} reference={reference} unit={unit} lift={exercise?.big3Family} />
               {target.slot.notesAr && <p className="wrap-anywhere">{target.slot.notesAr}</p>}
             </div>
           )}

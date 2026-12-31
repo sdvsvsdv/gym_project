@@ -1,13 +1,15 @@
 import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, Trash2 } from 'lucide-react';
 import { useId } from 'react';
-import { TextField } from '../../components/fields.tsx';
 import type { Exercise, ProgramExerciseSlot } from '../../db/types.ts';
-import { rirToRpe } from '../../engine/workoutMath.ts';
+import type { Reference1RM } from '../../engine/workoutMath.ts';
+import type { WeightUnit } from '../../utils/numbers.ts';
 import { NumberStepper } from '../workout/components/NumberStepper.tsx';
 import type { SlotChanges } from './programStore.ts';
+import { LoadHint } from './LoadHint.tsx';
+import { SlotIntensity } from './SlotIntensity.tsx';
 import { SlotTarget } from './SlotTarget.tsx';
 
-const LIMITS = { sets: 10, rpe: 10, rest: 600 };
+const LIMITS = { rest: 600 };
 const REST_STEP = 15;
 const NOTE_LIMIT = 200;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -30,6 +32,9 @@ interface SlotEditorProps {
   slot: ProgramExerciseSlot;
   /** Missing when a custom exercise was deleted. */
   exercise: Exercise | undefined;
+  /** Max its percentages are of, if one is known. */
+  reference: Reference1RM | undefined;
+  unit: WeightUnit;
   expanded: boolean;
   /** The reps were left empty. */
   repsError: string | undefined;
@@ -42,13 +47,9 @@ interface SlotEditorProps {
 
 /** One planned exercise: a line when folded, all its targets when open. */
 export function SlotEditor(props: SlotEditorProps) {
-  const { slot, exercise, expanded, repsError, onToggle, onChange, onMove, onSwap, onRemove } = props;
+  const { slot, exercise, reference, unit, expanded, repsError, onToggle, onChange, onMove, onSwap, onRemove } = props;
   const noteId = useId();
   const name = exercise?.nameAr ?? 'تمرينة ممسوحة';
-  const { intensityType, targetValue = 0 } = slot;
-  const rpe = intensityType === 'rpe' ? targetValue : intensityType === 'rir' ? rirToRpe(targetValue) : 0;
-  const setRpe = (value: number) =>
-    onChange({ intensityType: 'rpe', targetValue: value > 0 ? value : undefined });
 
   return (
     <li data-slot={slot.slotId} data-slot-exercise={slot.exerciseId} className="py-1.5">
@@ -72,31 +73,8 @@ export function SlotEditor(props: SlotEditorProps) {
 
       {expanded && (
         <div className="mt-1 mb-2 space-y-3 rounded-xl bg-canvas p-3">
-          <div className="grid grid-cols-2 gap-3">
-            <NumberStepper
-              whole
-              label="المجموعات"
-              value={slot.targetSets}
-              max={LIMITS.sets}
-              onType={(targetSets) => onChange({ targetSets })}
-              onStep={(direction) => onChange({ targetSets: clamp(slot.targetSets + direction, 1, LIMITS.sets) })}
-            />
-            <NumberStepper
-              label="RPE"
-              value={rpe}
-              max={LIMITS.rpe}
-              onType={setRpe}
-              onStep={(direction) => setRpe(rpe === 0 ? 8 : clamp(rpe + direction * 0.5, 5, LIMITS.rpe))}
-            />
-          </div>
-          <TextField
-            label="التكرارات"
-            value={slot.repRange}
-            onChange={(repRange) => onChange({ repRange })}
-            error={repsError}
-            placeholder="8-12"
-            maxLength={12}
-          />
+          <SlotIntensity slot={slot} repsError={repsError} onChange={onChange} />
+          <LoadHint slot={slot} reference={reference} unit={unit} lift={exercise?.big3Family} />
           <NumberStepper
             whole
             label="الراحة بالثواني"

@@ -12,7 +12,11 @@ import { useExercises } from '../../db/exerciseStore.ts';
 import { useProfile } from '../../db/profileStore.ts';
 import type { Exercise, ProgramDay, TrainingProgram } from '../../db/types.ts';
 import { exercisesLabel } from '../../engine/coachRules.ts';
+import { programOnDate, slotForWeek } from '../../engine/slotLoads.ts';
+import { reference1RM } from '../../engine/workoutMath.ts';
+import { useToday } from '../../utils/useToday.ts';
 import { analyzePlannedProgram, newSlot } from '../../engine/programEngine.ts';
+import { useWorkouts } from '../workout/workoutStore.ts';
 import { ExercisePicker } from '../workout/components/ExercisePicker.tsx';
 import { usePrograms } from './activeProgram.ts';
 import { EditorShell, outlineButton, primaryButton } from './EditorShell.tsx';
@@ -55,11 +59,17 @@ const cleaned = (draft: TrainingProgram, stored: TrainingProgram): TrainingProgr
   days: draft.days.map((day, index) => ({
     ...day,
     labelAr: day.labelAr.trim() || `يوم ${index + 1}`,
-    slots: day.slots.map((slot) => ({
-      ...slot,
-      targetSets: Math.max(1, slot.targetSets),
-      repRange: slot.repRange.trim(),
-    })),
+    slots: day.slots.map((slot) => {
+      // The plain fields of a wave describe its first week.
+      const { targetSets, repRange, targetValue, backoffRepRange } = slotForWeek(slot, 1);
+      return {
+        ...slot,
+        targetSets: Math.max(1, targetSets),
+        repRange: repRange.trim(),
+        targetValue,
+        backoffRepRange: backoffRepRange?.trim() || undefined,
+      };
+    }),
   })),
 });
 
@@ -78,6 +88,8 @@ function Editor({ stored, exercises }: { stored: TrainingProgram; exercises: rea
   const goBack = useGoBack(PROGRAMS_PATH);
   const notesId = useId();
   const profile = useProfile((state) => state.profile);
+  const logs = useWorkouts((state) => state.logs);
+  const today = useToday();
   const notice = useProgramNotice((state) => state.notice);
   const [draft, setDraft] = useState(() => {
     const kept = keptDrafts.get(stored.id);
@@ -96,7 +108,7 @@ function Editor({ stored, exercises }: { stored: TrainingProgram; exercises: rea
   const [swapping, setSwapping] = useState<{ dayId: string; slotId: string }>();
 
   const exerciseMap = useMemo(() => new Map(exercises.map((exercise) => [exercise.id, exercise])), [exercises]);
-  const audit = useMemo(() => analyzePlannedProgram(draft, exercises, profile), [draft, exercises, profile]);
+  const audit = useMemo(() => analyzePlannedProgram(programOnDate(draft, today), exercises, profile), [draft, today, exercises, profile]);
   const isDirty = !sameContent(draft, stored);
 
   useEffect(() => {
@@ -325,6 +337,8 @@ function Editor({ stored, exercises }: { stored: TrainingProgram; exercises: rea
                               key={slot.slotId}
                               slot={slot}
                               exercise={exerciseMap.get(slot.exerciseId)}
+                              reference={reference1RM(exerciseMap.get(slot.exerciseId), profile?.estimated1RM, logs)}
+                              unit={profile?.unit ?? 'kg'}
                               expanded={slot.slotId === openSlotId}
                               repsError={showErrors && slot.repRange.trim() === '' ? 'اكتب التكرارات، زي 8-12.' : undefined}
                               onToggle={() => setOpenSlotId(slot.slotId === openSlotId ? undefined : slot.slotId)}
@@ -332,6 +346,9 @@ function Editor({ stored, exercises }: { stored: TrainingProgram; exercises: rea
                                 editSlot(day.dayId, slot.slotId, {
                                   ...changes,
                                   ...(changes.repRange !== undefined && { repRange: latinReps(changes.repRange) }),
+                                  ...(changes.backoffRepRange !== undefined && {
+                                    backoffRepRange: latinReps(changes.backoffRepRange),
+                                  }),
                                 })
                               }
                               onMove={moves(slotIndex, day.slots.length, (to) =>
