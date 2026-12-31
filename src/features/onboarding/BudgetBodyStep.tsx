@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ChoiceChip } from '../../components/ChoiceChip.tsx';
 import { BIG3_LABELS } from '../../config/profileOptions.ts';
 import type { Big3Family } from '../../db/types.ts';
-import { Group, TextField } from './fields.tsx';
+import { Group, TextField } from '../../components/fields.tsx';
 import type { DraftErrors, ProfileDraft } from './profileDraft.ts';
 import type { StepProps } from './OnboardingWizard.tsx';
 

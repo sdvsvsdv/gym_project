@@ -1,6 +1,6 @@
 import { Minus, Plus } from 'lucide-react';
 import { ChoiceChip } from '../../components/ChoiceChip.tsx';
-import { Group, TextField } from './fields.tsx';
+import { Group, TextField } from '../../components/fields.tsx';
 import { changeUnit, NICKNAME_MAX } from './profileDraft.ts';
 import type { StepProps } from './OnboardingWizard.tsx';
 

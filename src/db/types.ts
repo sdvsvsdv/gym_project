@@ -119,6 +119,10 @@ export interface Exercise {
   isMinorAccessory?: boolean;   // True for neck, tibialis, rotator cuff, etc.
   recommendedFor?: (Discipline | AddonFocus)[];
   isCustom?: boolean;
+  // Custom exercises only (text, never video or image data)
+  sourceUrl?: string;           // http(s) link to the original video, opened externally
+  captionText?: string;         // Pasted caption the offline parser reads
+  localRefNote?: string;        // Reminder of where the user's own clip is, e.g. its file name
 }
 
 // --- programs ---

@@ -1,7 +1,9 @@
-import { NavLink } from 'react-router-dom';
-import { TABS } from './navigation.ts';
+import { Link, useLocation } from 'react-router-dom';
+import { activeTabPath, TABS } from './navigation.ts';
 
 export function BottomNav() {
+  const activePath = activeTabPath(useLocation().pathname);
+
   return (
     <nav
       aria-label="التنقل الرئيسي"
@@ -10,20 +12,16 @@ export function BottomNav() {
       <ul className="flex h-(--nav-height)">
         {TABS.map(({ path, label, icon: Icon }) => (
           <li key={path} className="flex-1">
-            <NavLink
+            <Link
               to={path}
-              end
-              className={({ isActive }) =>
-                `group flex h-full flex-col items-center justify-center gap-0.5 text-xs ${
-                  isActive ? 'font-semibold text-accent' : 'font-medium text-ink-muted'
-                }`
-              }
+              aria-current={path === activePath ? 'page' : undefined}
+              className="group flex h-full flex-col items-center justify-center gap-0.5 text-xs font-medium text-ink-muted aria-[current=page]:font-semibold aria-[current=page]:text-accent"
             >
               <span className="rounded-full px-4 py-1 group-active:bg-surface-raised group-aria-[current=page]:bg-accent/15">
                 <Icon aria-hidden className="size-5.5" />
               </span>
               {label}
-            </NavLink>
+            </Link>
           </li>
         ))}
       </ul>

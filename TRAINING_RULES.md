@@ -69,6 +69,22 @@ $$\text{e1RM} = \begin{cases} W & \text{if } R = 1 \\ W \times (1 + R / 30) & \t
 - **2 Sets:** Peaking taper, accessories near failure, or when user reports low energy / high CNS fatigue.
 - **3–5 Sets:** Standard accumulation/volume work (`70–85%`), or hypertrophy accessories.
 
+### Classic Systems (`programSystem`) — starting points, not dogma
+| System | Fits | Core Idea |
+|---|---|---|
+| **Linear Progression** | Beginner | Same lifts, add 2.5–5 kg per session until it stalls. |
+| **Texas Method** | Late beginner / intermediate | Weekly wave: volume day → light day → intensity day. |
+| **5/3/1** | Intermediate, busy weeks | 4-week waves off a ~90% training max, slow steady jumps. |
+| **GZCL** | Intermediate, likes structure | Tiers: T1 heavy main lift, T2 volume, T3 accessories. |
+| **DUP** | Intermediate, 3–4 days | Rep range changes every session (e.g., 8s / 5s / 3s). |
+| **High-Volume / Sheiko-style** | Advanced technique focus | Many submaximal sets at 70–80%, rarely near failure. |
+| **Conjugate / Westside** | Advanced, varied equipment | Max-effort + dynamic-effort days, rotating variations. |
+| **RTS / RPE** | Experienced at rating effort | Load autoregulated daily by `RPE` + fatigue drops. |
+| **Peaking** | Meet or mock test, last 3–6 weeks | Volume down, intensity up, then taper. |
+
+- **Commitment Window (`commitmentWeeks`):** agree on 12–16 weeks (3–4 months) up front (Peaking: its own 3–6 weeks). Review `e1RM` trend and adherence every 4 weeks; adjust load or volume inside the system first.
+- Suggest switching only after the window ends, or earlier for pain/red flags, a schedule change, or the user explicitly asking.
+
 ### Sticking-Point Variation Selector
 - **Squat:**
   - *Stuck in the hole / bottom* → Pause Squat (2–3s), Pin Squat (bottom), Tempo (3-1-0)
@@ -80,6 +96,13 @@ $$\text{e1RM} = \begin{cases} W & \text{if } R = 1 \\ W \times (1 + R / 30) & \t
 - **Deadlift:**
   - *Off the floor* → Deficit Deadlift (1–2 in), Pause just off floor (2s), Quadriceps focus
   - *Knee / Lockout* → Block/Rack Pull (below/at knee), RDL, Heavy Hip Thrust, Upper-Back/Strap-assisted rows
+
+### Lifting Belt per Lift (for the 2.3 guide)
+| Lift | Placement | Tightness | Bracing |
+|---|---|---|---|
+| **Squat** | Around the navel, level | Snug: about one finger fits | Big breath down and 360° into the belt, hold through the rep. |
+| **Deadlift** | Often slightly higher, or tilted up in front, so it does not dig into ribs/hips at the start | Often one hole looser than squat | Brace before gripping or at the top, re-brace every rep. |
+| **Bench Press** | Optional; must not block the arch | Looser | Mostly a cue for trunk tightness and leg drive, smallest benefit of the three. |
 
 ---
 
@@ -98,6 +121,7 @@ Rank candidate replacements (filtering out unavailable equipment unless bodyweig
   - *Longer femur feel (Squat):* slightly wider stance + moderate toe flare (20–30°) + slight heel lift or low-bar option.
   - *Longer arms feel (Deadlift/Bench):* Conventional often feels smoother; moderate/narrower grip on Bench if shoulders feel jammed.
 - **One-Variable Rule:** Encourage changing **ONLY 1 knob per experiment block** (e.g., test bar position High vs Low while keeping stance constant for 1–2 sessions).
+- **Guided Test Queue:** Walk one knob's options in order across sessions (e.g., 5 stance widths), show tried vs remaining, resume next session, then move to the next knob starting from the best option found. The user can skip an option or stop any time; stop testing an option that causes joint pain.
 - **Sweet-Spot Lock:** Suggest locking an experiment as `isSweetSpot = true` once it hits higher/equal `e1RM` at lower `RPE` AND `comfortScore >= 4` across ≥ 2 logged exposures.
 
 ---

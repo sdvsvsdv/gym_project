@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { Toast, type Notice } from '../../components/Toast.tsx';
 import { BackupError, exportBackup, parseBackup, restoreBackup, type Backup } from '../../db/backup.ts';
 import { TABLE_NAMES } from '../../db/database.ts';
+import { ensureSeeded } from '../../db/seed.ts';
 import { readStorageStatus, requestPersistentStorage, type StorageStatus } from '../../db/storage.ts';
 import { TABLE_LABELS } from '../../db/tableLabels.ts';
 import { formatDateTime } from '../../utils/dates.ts';
@@ -70,6 +71,9 @@ export function DataBackupSection() {
   const handleRestore = (backup: Backup) => {
     void run(async () => {
       await restoreBackup(backup);
+      // Backups from before the exercise library come back without it. The restore itself is done,
+      // so a failure here must not be reported as one: the next start fills the gap.
+      await ensureSeeded().catch((error: unknown) => console.warn(error));
       return { kind: 'success', text: 'تمام يا بطل، بياناتك رجعت.' };
     }, 'الاسترجاع ماكملش، وبياناتك القديمة زي ما هي.').then(() => setIncoming(null));
   };

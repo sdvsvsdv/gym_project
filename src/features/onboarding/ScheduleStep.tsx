@@ -1,7 +1,7 @@
 import { ChoiceChip } from '../../components/ChoiceChip.tsx';
 import { DAYS_PER_WEEK, EQUIPMENT_LABELS, EQUIPMENT_PRESETS, WEEKDAYS } from '../../config/profileOptions.ts';
 import type { EquipmentTag } from '../../db/types.ts';
-import { Group } from './fields.tsx';
+import { Group } from '../../components/fields.tsx';
 import { changeDaysPerWeek } from './profileDraft.ts';
 import type { StepProps } from './OnboardingWizard.tsx';
 

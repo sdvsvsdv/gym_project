@@ -133,8 +133,16 @@ export interface Exercise {
   isMinorAccessory?: boolean;   // True for neck, tibialis, rotator cuff, etc.
   recommendedFor?: (Discipline | AddonFocus)[];
   isCustom?: boolean;
+  // Custom exercises only (text, never video or image data)
+  sourceUrl?: string;           // http(s) link to the original video, opened externally
+  captionText?: string;         // Pasted caption the offline parser reads
+  localRefNote?: string;        // Reminder of where the user's own clip is, e.g. its file name
 }
 ```
+
+> **No video in IndexedDB:** frames picked from a local clip live in memory while the form is open and are never written to a table.
+>
+> **`svgMeta.setupNotesAr`:** note `i` explains numbered marker `i` of the diagram, in the order of the template's `anchors` (`src/features/exercises/visual/scenes.ts`).
 
 > **`primaryMuscles` is derived:** Dexie multi-entry indexes need a flat array of keys and cannot index inside `muscleWeights` objects. Always compute it on write (seed, custom exercise, import) as `muscleWeights.filter(m => m.factor >= 0.5).map(m => m.muscle)`, so `db.exercises.where('primaryMuscles').equals('chest')` works. `muscleWeights` stays the source of truth for volume math.
 
@@ -176,6 +184,8 @@ export interface TrainingProgram {
   updatedAt: ISOTimestamp;
 }
 ```
+
+> **Planned for task 2.2 (not in `types.ts` yet):** optional `programSystem?: string` (e.g. `"5_3_1"`, `"gzcl"`) and `commitmentWeeks?: number`. Neither needs an index.
 
 ### 2.4 `workoutLogs` (indexes: `id, date, programDayId, startedAt`)
 ```ts
@@ -233,6 +243,8 @@ export interface TweakExperiment {
   isSweetSpot: boolean;          // Only 1 active sweet spot per exercise
 }
 ```
+
+> **`tweakTestQueue` (concept, built in task 1.5):** one queue per exercise walks through `tweakKnobs` in order and, inside each knob, through its `options`. Tried options are derived from existing `tweakExperiments` rows (`exerciseId` + `changedVariable` + `knobs`), so only the order and the current knob need storing. Task 1.5 decides where that lives.
 
 ### 2.6 `attendanceLog` (key: `date`)
 ```ts

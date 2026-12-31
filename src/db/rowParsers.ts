@@ -124,6 +124,9 @@ const exercise = object<Exercise>({
     ),
   ),
   isCustom: optional(bool),
+  sourceUrl: optional(text),
+  captionText: optional(text),
+  localRefNote: optional(text),
 });
 
 const programDay = object<ProgramDay>({

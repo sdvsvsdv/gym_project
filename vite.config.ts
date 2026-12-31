@@ -38,6 +38,15 @@ export default defineConfig(({ command, isPreview }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Exercise pictures the user linked: kept after the first view so they open offline.
+        // Few entries, because browsers count a cross-origin image as several MB of quota.
+        runtimeCaching: [
+          {
+            urlPattern: ({ request, sameOrigin }) => request.destination === 'image' && !sameOrigin,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'exercise-media', expiration: { maxEntries: 20 } },
+          },
+        ],
       },
     }),
   ],

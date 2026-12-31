@@ -27,6 +27,9 @@
   --color-accent: #a3e635;
   --color-on-accent: #0a0a0a;
 
+  /* Angles and measurements on exercise diagrams */
+  --color-guide: #7dd3fc;
+
   /* Reserved for training meaning, never decoration */
   --color-caution: #fbbf24; /* fatigue */
   --color-danger: #f87171; /* pain red flags */

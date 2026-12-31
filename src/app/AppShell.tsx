@@ -1,18 +1,37 @@
-import { useEffect } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { useLayoutEffect, useRef } from 'react';
+import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { CoachFab } from '../features/coach/CoachFab.tsx';
 import { AppHeader } from './AppHeader.tsx';
 import { BottomNav } from './BottomNav.tsx';
 import { screenTitle } from './navigation.ts';
 import { UpdateToast } from './UpdateToast.tsx';
 
+/** Scroll offset of each visited history entry. Lives outside React to survive full-screen forms. */
+const scrollPositions = new Map<string, number>();
+
+/** New screens open at the top. Going back returns to where the user was. */
+function useScrollPosition() {
+  const { key, pathname } = useLocation();
+  const navigation = useNavigationType();
+  const shownPath = useRef<string>(undefined);
+
+  useLayoutEffect(() => {
+    // Filters change only the query string, and must not move the page.
+    if (shownPath.current !== pathname) {
+      window.scrollTo(0, navigation === 'POP' ? (scrollPositions.get(key) ?? 0) : 0);
+      shownPath.current = pathname;
+    }
+    const remember = () => scrollPositions.set(key, window.scrollY);
+    remember();
+    window.addEventListener('scroll', remember, { passive: true });
+    return () => window.removeEventListener('scroll', remember);
+  }, [key, pathname, navigation]);
+}
+
 /** Phone-width column shared by every screen: header, content, bottom nav, coach. */
 export function AppShell() {
   const { pathname } = useLocation();
-
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+  useScrollPosition();
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-canvas sm:border-x sm:border-line">

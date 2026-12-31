@@ -3,7 +3,7 @@ import { ChoiceChip } from '../../components/ChoiceChip.tsx';
 import { ADDON_LABELS, DISCIPLINE_LABELS, MIX_PRESETS } from '../../config/profileOptions.ts';
 import type { AddonFocus, Discipline } from '../../db/types.ts';
 import { DISCIPLINES, MIX_STEP, setShare, type GoalMix } from '../../engine/goalMix.ts';
-import { Group } from './fields.tsx';
+import { Group } from '../../components/fields.tsx';
 import type { StepProps } from './OnboardingWizard.tsx';
 
 const ADDONS = Object.keys(ADDON_LABELS) as AddonFocus[];

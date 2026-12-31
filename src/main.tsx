@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App.tsx';
+import { watchExercises } from './db/exerciseStore.ts';
 import { watchProfile } from './db/profileStore.ts';
 import { ensureSeeded } from './db/seed.ts';
 import './index.css';
@@ -12,6 +13,9 @@ if (!root) throw new Error('Missing #root element in index.html');
 const databaseReady = ensureSeeded();
 databaseReady.catch((error: unknown) => console.warn('Local database unavailable', error));
 watchProfile(databaseReady);
+watchExercises(databaseReady);
+
+window.history.scrollRestoration = 'manual'; // AppShell restores positions itself
 
 createRoot(root).render(
   <StrictMode>

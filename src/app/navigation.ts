@@ -17,8 +17,26 @@ export const TABS: readonly Tab[] = [
 
 export const SETTINGS_PATH = '/settings';
 export const EDIT_PROFILE_PATH = '/profile';
+export const EXERCISES_PATH = '/exercises';
+export const NEW_EXERCISE_PATH = '/exercises/new';
+
+export const exercisePath = (id: string) => `${EXERCISES_PATH}/${encodeURIComponent(id)}`;
+export const editExercisePath = (id: string) => `${exercisePath(id)}/edit`;
+
+/** Screens reached from a tab. `undefined` for the tabs themselves. */
+export function parentPath(pathname: string): string | undefined {
+  if (pathname === EXERCISES_PATH) return '/workout';
+  return pathname.startsWith(`${EXERCISES_PATH}/`) ? EXERCISES_PATH : undefined;
+}
+
+/** Tab to highlight: the exercise library lives under the workout tab. */
+export function activeTabPath(pathname: string): string {
+  return pathname.startsWith(EXERCISES_PATH) ? '/workout' : pathname;
+}
 
 export function screenTitle(pathname: string): string {
   if (pathname === SETTINGS_PATH) return 'الإعدادات';
+  if (pathname === EXERCISES_PATH) return 'مكتبة التمارين';
+  if (pathname.startsWith(`${EXERCISES_PATH}/`)) return 'التمرينة';
   return TABS.find((tab) => tab.path === pathname)?.label ?? 'الكوتش';
 }

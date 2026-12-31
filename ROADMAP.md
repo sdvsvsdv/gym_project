@@ -13,15 +13,17 @@
 ---
 
 ## Phase 1 — Core MVP (Daily Gym Value, 100% Offline)
-- [ ] **1.1 Seeded Exercise Library & Hybrid Visuals:**
-  - Seed initial curated library (~45–60 core exercises covering Big 3 + variations, machines/supported rows, compound lifts, and neglected minor muscles like neck, tibialis, rear delts, adductors, rotator cuff, forearms, core).
+- [x] **1.1 Seeded Exercise Library & Hybrid Visuals:**
+  - Seed initial curated library (~60–70 exercises covering Big 3 + variations, machines/supported rows, compound lifts, and neglected minor muscles like neck, tibialis, rear delts, adductors, rotator cuff, forearms), including **12–16 diverse/uncommon Core lifts** (e.g., Copenhagen Plank, Pallof Press, Stir-the-Pot, Dragon Flag negatives).
   - Build **Hybrid Exercise Viewer** component: shows open-source GIF/image if `mediaUrl` exists (cached offline gracefully with fallback), PLUS a **Parametric SVG Renderer** (`svgTemplateId`) for bar path, joint angles, stance/grip diagrams, and exercises with no GIF.
+  - **Custom Exercise creation:** optional `sourceUrl` (video link, opened externally — never scraped), pasted `captionText`, optional local-video keyframe picker (in-session thumbnails only, video never stored), and an offline keyword parser (`src/engine/exerciseParser.ts`) that pre-fills the form for review.
 - [ ] **1.2 Attendance & Daily Briefing (`اليوم`):**
   - Daily check-in card ("روحت الجيم النهارده ولا لأ؟" → trained / rest / missed / active recovery + quick 1–5 energy/sleep/soreness taps).
   - Smart missed-day handler (shift split forward gently or offer shortened session — zero guilt).
   - Offline rule-based Coach greeting summarizing today's session, warm-up focus, and fatigue state.
 - [ ] **1.3 Active Workout Logger + Feeling Chips:**
   - Start today's workout (or quick freestyle session). Log `weight`, `reps`, `RPE/RIR`, auto-calc `e1RM` and `%1RM` where known.
+  - Inline interactive **`?` mini-explainers** in Egyptian Arabic with a practical example for each of `RPE`, `RIR`, `e1RM`, and `%1RM`.
   - Rest timer with subtle vibration/sound alert + screen wake-lock (`navigator.wakeLock`) when supported.
   - **Quick mid-set reaction chips:** `"تقيلة أوي"` / `"سهلة"` / `"الجهاز زحمة"` / `"حاسس بشد"` → triggers instant offline coach suggestion.
   - Post-workout quick chatty debrief saved to session log.
@@ -31,6 +33,8 @@
 - [ ] **1.5 Technique Tweaks Lab (`تريكات التكنيك`):**
   - Per-exercise setup "knobs" (e.g., Squat: stance width, toe flare, bar position, grip width; Bench: grip, arch, touch point; Deadlift: stance, grip, hip height).
   - Shows recommended starting baseline + lets user log **one-variable tweak experiments** linked to session performance (`e1RM`, `RPE`, comfort 1–5).
+  - **Guided sequential test queue** per exercise (e.g., Squat: test 5 stance widths across sessions): tracks tried vs remaining options, resumes the remaining ones next session, then auto-advances to the next knob (grip, bar position…). See `tweakTestQueue` in `DATA_SCHEMA.md` 2.5.
+  - Optional (never mandatory) reference photo/camera check hook per tested option.
   - Compare experiments side by side and lock personal **Sweet-Spot Setup** (`isSweetSpot = true`), automatically surfaced during active workouts and SVG preview.
 - [ ] **1.6 Targeted Warm-up & Pre/Post Stretches:**
   - Pure engine `src/engine/warmupStretch.ts`.
@@ -48,9 +52,11 @@
   - Interactive **Goal Mixer** (combine % Powerlifting + % Hypertrophy + % CrossFit + add-on modules for Grip / Mobility / Core / Minor Muscles) → generates/edits a weekly split respecting fatigue rules from `TRAINING_RULES.md`.
 - [ ] **2.2 Powerlifting Programming Engine:**
   - Pure engine `src/engine/powerlifting.ts`: `%1RM` table generator (100% test / 90% heavy / 80% working / 70% technique), RPE↔%1RM conversion, phase logic (Accumulation / Strength / Peaking / Deload), set-count rules (when to do 1 vs 2 vs 3+ top/back-off sets).
+  - **Diverse classic systems** (`programSystem`): Linear Progression, 5/3/1, GZCL, Texas Method, DUP, Conjugate/Westside, High-Volume/Sheiko-style, RTS/RPE, Peaking. Rules in `TRAINING_RULES.md` section 4.
+  - **Program commitment window** (`commitmentWeeks`, e.g., 12–16 weeks / 3–4 months) agreed with the user up front; tracks progress and does not suggest a switch before it ends (pain/red flags excepted).
   - **Sticking-Point Variation Selector:** user picks where lift stalls (e.g., Squat bottom/hole vs mid-way; Bench off chest vs lockout; Deadlift floor vs knee) → recommends pause/tempo/pin/deficit/board variations and integrates them into the block.
 - [ ] **2.3 Guides Hub (`الأدلة`):**
-  - **Equipment Guide:** Lifting belt placement/sizing/bracing, lifting straps (lasso/figure-8/sizing), wrist wraps, knee sleeves, chalk, shoes (flats vs lifters) — interactive checklists + SVG diagrams.
+  - **Equipment Guide:** Lifting belt sizing + **per-lift placement, tightness & bracing differences for Squat vs Bench vs Deadlift** (SVG diagram for each), lifting straps (lasso/figure-8/sizing), wrist wraps, knee sleeves, chalk, shoes (flats vs lifters) — interactive checklists + SVG diagrams.
   - **Discipline Minor Muscles Checklist:** Neck, tibialis anterior, soleus, rotator cuff, rear delts, adductors, forearms/grip, obliques/TVA, spinal erectors — mapped to user's selected goal mix.
   - **Common Pain Triage & Relief Guide:** Shoulder, traps/neck, elbow, lower back, knee, wrist, hip. Strictly separates **Red Flags (STOP)** from mild tightness; provides safe between-set tweaks, warm-up fixes, swap links, and long-term prehab strengthening.
 - [ ] **2.4 Supplement Sidekick & Hidden Intake ("الفتات"):**
@@ -71,6 +77,7 @@
   - **Structured Action Chips:** AI replies can include clickable buttons (`SWAP_EXERCISE`, `LOG_TWEAK`, `ADJUST_LOAD`, `OPEN_GUIDE`, `CHECK_EVIDENCE`, `START_WARMUP`) executed directly inside the app with confirmation.
   - **Voice Input (`ar-EG`):** Browser Web Speech API microphone button (hands-free/chalk-friendly) with clean fallback message if unsupported.
   - Works gracefully offline using `src/engine/coachRules.ts` fallback replies when no signal.
+  - **Custom Exercise Importer upgrade:** send the pasted caption + optional compressed local frame snapshot(s) to the Worker proxy (Gemini vision) to auto-classify exercise, muscles, swaps & tweaks. The user reviews before saving; the 1.1 offline parser stays as fallback.
 - [ ] **2.7 Evidence Checker (New Claims like NAC / فوار أستيل سيستين):**
   - Dedicated search/ask flow inside Supplements tab (also accessible from Coach Drawer).
   - Checks `db.aiCache` first (normalized Arabic/English query key) → then Worker KV cache → then LLM proxy.

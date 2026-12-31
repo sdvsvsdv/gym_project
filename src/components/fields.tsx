@@ -25,9 +25,11 @@ interface TextFieldProps {
   unit?: string;
   placeholder?: string;
   maxLength?: number;
+  /** Web address: left-to-right text and the URL keyboard. */
+  url?: boolean;
 }
 
-export function TextField({ label, value, onChange, error, unit, placeholder, maxLength }: TextFieldProps) {
+export function TextField({ label, value, onChange, error, unit, placeholder, maxLength, url }: TextFieldProps) {
   const id = useId();
   const numeric = unit !== undefined;
   return (
@@ -43,7 +45,8 @@ export function TextField({ label, value, onChange, error, unit, placeholder, ma
         <input
           id={id}
           type="text"
-          inputMode={numeric ? 'decimal' : undefined}
+          inputMode={numeric ? 'decimal' : url ? 'url' : undefined}
+          dir={url ? 'ltr' : undefined}
           autoComplete="off"
           value={value}
           onChange={(event) => onChange(event.target.value)}
