@@ -1,0 +1,470 @@
+# DATA_SCHEMA.md — IndexedDB Schema, Entities & AI Contracts
+
+> Single source of truth for `src/db/`, seed data, Export/Import JSON backups, and Cloudflare Worker payloads.
+> Storage engine: **Dexie.js (IndexedDB)**, database name: `el_coach_db`, initial version: `1`.
+
+---
+
+## 1. Shared Primitives & Enums
+
+```ts
+export type ISODate = string;      // "2026-12-31"
+export type ISOTimestamp = string; // "2026-12-31T03:30:00.000Z"
+
+export type Discipline =
+  | 'powerlifting'
+  | 'bodybuilding'
+  | 'crossfit'
+  | 'hybrid';
+
+export type AddonFocus = 'mobility' | 'grip' | 'core' | 'compounds';
+
+export type MuscleGroup =
+  | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'soleus' | 'adductors' | 'abductors' | 'tibialis'
+  | 'chest' | 'lats' | 'upper_back' | 'lower_back' | 'traps' | 'neck'
+  | 'front_delt' | 'side_delt' | 'rear_delt' | 'rotator_cuff'
+  | 'biceps' | 'triceps' | 'forearms' | 'grip'
+  | 'abs' | 'obliques' | 'deep_core'
+  | 'cardio_system';
+
+export type MovementPattern =
+  | 'squat' | 'hinge' | 'horizontal_push' | 'vertical_push'
+  | 'horizontal_pull' | 'vertical_pull' | 'lunge' | 'carry'
+  | 'isolation' | 'core_anti_extension' | 'core_rotation'
+  | 'conditioning' | 'mobility' | 'prehab';
+
+export type EquipmentTag =
+  | 'barbell' | 'dumbbell' | 'kettlebell' | 'cable' | 'machine'
+  | 'smith' | 'bench' | 'rack' | 'pullup_bar' | 'bands'
+  | 'bodyweight' | 'chest_support_pad' | 'belt' | 'straps';
+
+export type Big3Family = 'squat' | 'bench' | 'deadlift';
+
+export type PainArea =
+  | 'shoulder' | 'traps_neck' | 'elbow' | 'wrist'
+  | 'lower_back' | 'hip' | 'knee' | 'ankle';
+
+export type EvidenceGrade =
+  | 'strong' | 'moderate' | 'weak' | 'myth' | 'safety_caution';
+
+export type AIProviderId = 'gemini' | 'groq' | 'workers_ai' | 'openrouter';
+```
+
+---
+
+## 2. Dexie Tables (Indexes & Interfaces)
+
+### 2.1 `profile` (key: `id` = `'me'`)
+```ts
+export interface UserProfile {
+  id: 'me';
+  nickname: string;
+  preferredTone: 'egyptian_coach' | 'concise_pro';
+  goalMix: Record<Discipline, number>; // Percentages summing to 100 (e.g., { powerlifting: 50, bodybuilding: 30, crossfit: 20, hybrid: 0 })
+  addons: AddonFocus[];
+  daysPerWeek: number;                 // 2..6
+  preferredDays: number[];             // 0=Sun..6=Sat
+  availableEquipment: EquipmentTag[];  // Drives swapEngine availability
+  bodyStats?: {
+    weightKg?: number;
+    heightCm?: number;
+    femurFeel?: 'short' | 'avg' | 'long'; // Rough heuristic for squat starting baseline
+    armFeel?: 'short' | 'avg' | 'long';   // Rough heuristic for deadlift/bench baseline
+  };
+  estimated1RM: Partial<Record<Big3Family, number>>; // kg, updated manually or from logs
+  monthlySuppBudget: number;
+  currency: 'EGP' | 'USD';
+  bedtimeHour: number;                 // 0..23 for caffeine cutoff alert
+  unit: 'kg' | 'lb';
+  activeProgramId?: string;
+  updatedAt: ISOTimestamp;
+}
+```
+
+### 2.2 `exercises` (indexes: `id, nameEn, nameAr, movementPattern, big3Family, isSupported, *primaryMuscles, *equipment`)
+```ts
+export interface MuscleWeight {
+  muscle: MuscleGroup;
+  factor: 1.0 | 0.5 | 0.25; // Direct = 1.0, Synergist = 0.5, Stabilizer/minor = 0.25
+}
+
+export interface TweakKnobDef {
+  key: string;             // e.g. "stance_width", "bar_position", "grip_width", "toe_flare"
+  labelAr: string;
+  labelEn: string;
+  options: string[];       // e.g. ["narrow", "shoulder", "wide"]
+  defaultOption: string;
+  effectNoteAr: string;    // Short biomechanics impact note
+}
+
+export interface Exercise {
+  id: string;              // slug e.g. "barbell_back_squat"
+  nameEn: string;
+  nameAr: string;
+  aliases?: string[];      // Search help (Arabic/franco/English)
+  movementPattern: MovementPattern;
+  big3Family?: Big3Family; // Present for Big 3 & their variations (enables Form Check!)
+  isVariationOf?: string;  // Parent exercise id
+  stickingPointTargets?: string[]; // e.g. ["off_chest", "lockout", "hole", "floor"]
+  isCompound: boolean;
+  isSupported: boolean;    // True for chest-supported, seated back-supported, machine-braced
+  equipment: EquipmentTag[];
+  muscleWeights: MuscleWeight[];
+  primaryMuscles: MuscleGroup[]; // DERIVED — never hand-edit (see note below). Backs the `*primaryMuscles` index
+  cnsCost: 1 | 2 | 3 | 4 | 5;
+  jointStress: Partial<Record<PainArea, 1 | 2 | 3>>;
+  // Hybrid Visuals (GIF + Parametric SVG — no 3D!)
+  mediaUrl?: string;       // Optional open-source GIF/image URL (cached offline when loaded)
+  svgTemplateId: string;   // Fallback/overlay key e.g. "squat_side", "bench_oblique", "row_supported"
+  svgMeta?: {
+    angles?: string[];     // Key angles to annotate
+    barPath?: 'vertical' | 'j_curve' | 'arc';
+    setupNotesAr: string[];
+  };
+  howToStepsAr: string[];
+  commonMistakesAr: string[];
+  directSwapIds: string[];      // Curated equivalent swaps
+  supportedSwapIds: string[];   // Curated supported/lower-back-friendly swaps
+  tweakKnobs: TweakKnobDef[];
+  warmupCueIds: string[];
+  painRiskAreas: PainArea[];
+  isMinorAccessory?: boolean;   // True for neck, tibialis, rotator cuff, etc.
+  recommendedFor?: (Discipline | AddonFocus)[];
+  isCustom?: boolean;
+}
+```
+
+> **`primaryMuscles` is derived:** Dexie multi-entry indexes need a flat array of keys and cannot index inside `muscleWeights` objects. Always compute it on write (seed, custom exercise, import) as `muscleWeights.filter(m => m.factor >= 0.5).map(m => m.muscle)`, so `db.exercises.where('primaryMuscles').equals('chest')` works. `muscleWeights` stays the source of truth for volume math.
+
+### 2.3 `programs` (indexes: `id, name, isActive`)
+```ts
+export interface ProgramExerciseSlot {
+  slotId: string;
+  exerciseId: string;
+  targetSets: number;
+  repRange: string;            // e.g. "5", "6-8", "10-12", "AMRAP"
+  intensityType: 'percent_1rm' | 'rpe' | 'rir' | 'bodyweight';
+  targetValue?: number;        // e.g. 80 (%), 8 (RPE), 2 (RIR)
+  restSec: number;
+  isTopSet?: boolean;          // Powerlifting top set + back-off support
+  backoffSets?: number;
+  backoffDropPct?: number;     // e.g. 10 (% drop from top set)
+  notesAr?: string;
+}
+
+export interface ProgramDay {
+  dayId: string;
+  labelAr: string;             // e.g. "يوم رجل + سكواد ثقيل"
+  splitType: 'lower' | 'upper' | 'push' | 'pull' | 'full_body' | 'conditioning' | 'mobility';
+  slots: ProgramExerciseSlot[];
+  preStretchRoutineId?: string;
+  postStretchRoutineId?: string;
+}
+
+export interface TrainingProgram {
+  id: string;
+  name: string;
+  goalMixSnapshot: Record<Discipline, number>;
+  blockType?: 'accumulation' | 'strength' | 'peaking' | 'deload' | 'general';
+  weekCount: number;
+  currentWeek: number;
+  days: ProgramDay[];
+  isActive: boolean;
+  createdAt: ISOTimestamp;
+  updatedAt: ISOTimestamp;
+}
+```
+
+### 2.4 `workoutLogs` (indexes: `id, date, programDayId, startedAt`)
+```ts
+export interface LoggedSet {
+  setId: string;
+  weight: number;              // 0 for bodyweight
+  reps: number;
+  rpe?: number;                // 5..10 (half steps allowed)
+  rir?: number;                // 0..5
+  computedE1RM?: number;
+  percent1RM?: number;
+  isWarmup?: boolean;
+  completedAt: ISOTimestamp;
+}
+
+export interface LoggedExercise {
+  exerciseId: string;
+  replacedFromExerciseId?: string; // Track mid-workout swaps
+  swapReason?: 'busy' | 'fatigue' | 'pain' | 'preference';
+  activeTweaksSnapshot?: Record<string, string>; // e.g. { bar_position: "low", stance_width: "wide" }
+  sets: LoggedSet[];
+  feelingTag?: 'too_heavy' | 'solid' | 'easy' | 'tightness' | 'pain';
+  discomfortArea?: PainArea;
+  note?: string;
+}
+
+export interface WorkoutLog {
+  id: string;
+  date: ISODate;
+  programId?: string;
+  programDayId?: string;
+  titleAr: string;
+  startedAt: ISOTimestamp;
+  endedAt?: ISOTimestamp;
+  exercises: LoggedExercise[];
+  sessionRpe?: number;         // 1..10
+  cnsLoadScore?: number;       // Computed on save from TRAINING_RULES.md
+  debriefAr?: string;          // Short post-workout chatty note
+}
+```
+
+### 2.5 `tweakExperiments` (indexes: `id, exerciseId, isSweetSpot, date`)
+```ts
+export interface TweakExperiment {
+  id: string;
+  exerciseId: string;
+  knobs: Record<string, string>; // e.g. { stance_width: "wide", toe_flare: "30deg", bar_position: "low" }
+  changedVariable: string;       // Enforce 1-variable-at-a-time clarity
+  date: ISODate;
+  workoutLogId?: string;
+  bestE1RM?: number;
+  avgRpe?: number;
+  comfortScore: 1 | 2 | 3 | 4 | 5;
+  barFeelNotesAr: string;
+  isSweetSpot: boolean;          // Only 1 active sweet spot per exercise
+}
+```
+
+### 2.6 `attendanceLog` (key: `date`)
+```ts
+export interface AttendanceEntry {
+  date: ISODate;
+  status: 'trained' | 'rest' | 'missed' | 'active_recovery';
+  sleepScore?: 1 | 2 | 3 | 4 | 5;
+  energyScore?: 1 | 2 | 3 | 4 | 5;
+  sorenessScore?: 1 | 2 | 3 | 4 | 5;
+  missReason?: 'busy' | 'tired' | 'sick' | 'other';
+  rescheduleChoice?: 'shift_forward' | 'skip_day' | 'shorten';
+  note?: string;
+}
+```
+
+### 2.7 `supplements` & `supplementLogs`
+```ts
+export interface SupplementItem {
+  id: string;
+  nameEn: string;
+  nameAr: string;
+  category: 'performance' | 'health' | 'recovery' | 'hydration' | 'experimental';
+  doseText: string;            // e.g. "5g daily"
+  timingAr: string;            // e.g. "أي وقت مع أكل أو بعد التمرين"
+  monthlyCostEst: number;      // User currency
+  evidenceGrade: EvidenceGrade;
+  roiScore: number;            // 0..100 computed by supplementRoi.ts
+  roiVerdict: 'essential' | 'useful' | 'situational' | 'skip';
+  reasonAr: string;            // Why the user wants it
+  isActiveInStack: boolean;    // Reminder active if true
+  reminderTime?: string;       // "HH:MM"
+  notesAr?: string;
+}
+
+export interface SupplementLog {
+  id: string;                  // `${date}_${supplementId}`
+  date: ISODate;
+  supplementId: string;
+  taken: boolean;
+  takenAt?: ISOTimestamp;
+}
+```
+
+### 2.8 `hiddenIntakeLogs` ("الفتات" — indexes: `id, date, category`)
+```ts
+export interface HiddenIntakeLog {
+  id: string;
+  date: ISODate;
+  timestamp: ISOTimestamp;
+  category: 'energy_drink' | 'sauce' | 'sugar_drink' | 'cheese' | 'coffee_addon' | 'snack';
+  labelAr: string;             // e.g. "ريد بول صغير", "معلقة مايونيز", "جبنة شيدر شريحة"
+  estKcal: number;
+  estSugarG: number;
+  estCaffeineMg: number;
+  servings: number;
+}
+```
+
+### 2.9 `painReports` (indexes: `id, date, area, isRedFlag`)
+```ts
+export interface PainReport {
+  id: string;
+  date: ISODate;
+  area: PainArea;
+  symptomType: 'tightness' | 'soreness' | 'fatigue' | 'sharp_pain' | 'numbness' | 'instability' | 'pop_swelling';
+  severity: 1 | 2 | 3 | 4 | 5;
+  isRedFlag: boolean;          // Computed strictly via TRAINING_RULES.md
+  relatedExerciseId?: string;
+  actionTakenAr?: string;
+  resolved?: boolean;
+}
+```
+
+### 2.10 `equipmentGuides` & `stretchRoutines` (Seeded Reference Tables)
+```ts
+export interface EquipmentGuide {
+  id: string;                  // "belt", "straps", "wrist_wraps", "knee_sleeves", "chalk", "shoes"
+  nameAr: string;
+  nameEn: string;
+  whenToUseAr: string;
+  howToWearStepsAr: string[];
+  sizingTipsAr: string[];
+  commonMistakesAr: string[];
+  svgTemplateId?: string;
+}
+
+export interface StretchRoutine {
+  id: string;
+  titleAr: string;
+  timing: 'pre_dynamic' | 'post_static';
+  splitTags: ('lower' | 'upper' | 'push' | 'pull' | 'full_body' | 'big3')[];
+  drills: {
+    nameAr: string;
+    durationOrReps: string;    // e.g. "30 ثانية لكل ناحية" or "10 عدات"
+    targetAr: string;
+    cueAr: string;
+    svgTemplateId?: string;
+  }[];
+}
+```
+
+### 2.11 `coachMessages`, `aiCache` & `settings`
+```ts
+export type CoachActionType =
+  | 'SWAP_EXERCISE'
+  | 'LOG_TWEAK'
+  | 'ADJUST_LOAD'
+  | 'OPEN_GUIDE'
+  | 'START_WARMUP'
+  | 'CHECK_EVIDENCE'
+  | 'LOG_HIDDEN_INTAKE'
+  | 'MARK_REST';
+
+export interface CoachActionChip {
+  labelAr: string;
+  type: CoachActionType;
+  payload: Record<string, unknown>;
+}
+
+export interface CoachMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'system_nudge';
+  text: string;
+  source: 'offline_rules' | 'gemini' | 'groq' | 'workers_ai' | 'openrouter' | 'cache';
+  fallbackUsed?: boolean;      // Copied from Worker `meta.fallbackUsed`
+  actions?: CoachActionChip[];
+  contextSummary?: string;     // Short label e.g. "أثناء: Back Squat (تعبان)"
+  createdAt: ISOTimestamp;
+}
+
+export interface AICacheEntry {
+  cacheKey: string;            // SHA-256 of normalized query + mode + profileHash (if personalized)
+  queryOriginal: string;
+  mode: 'evidence_check' | 'pain_info' | 'coach_chat';
+  responseJson: string;        // Serialized structured response
+  evidenceGrade?: EvidenceGrade;
+  provider: AIProviderId;
+  createdAt: ISOTimestamp;
+  expiresAt: ISOTimestamp;     // Evidence checks: 30 days; generic facts: 14 days
+  hitCount: number;
+}
+
+export interface AppSettings {
+  id: 'app';
+  aiProxyUrl?: string;         // Cloudflare Worker endpoint URL
+  aiInviteToken?: string;      // Shared friend-group header token (NOT an LLM key!)
+  byokProvider?: 'gemini' | 'groq' | 'openrouter';
+  byokApiKey?: string;         // Stored strictly in local IndexedDB, never exported unless opted in!
+  voiceInputEnabled: boolean;
+  darkMode: boolean;
+  lastBackupAt?: ISOTimestamp;
+  schemaVersion: number;
+}
+```
+
+---
+
+## 3. Cloudflare Worker Proxy Contract (`worker/`)
+
+### Endpoint: `POST /api/assistant`
+Headers:
+- `Content-Type: application/json`
+- `X-App-Token: <invite token>` (validated against Worker secret `APP_TOKEN`)
+
+Provider failover (locked order, tried sequentially):
+```ts
+export const PROVIDER_ORDER: readonly AIProviderId[] = ['gemini', 'groq', 'workers_ai', 'openrouter'];
+
+export interface AssistantResponseMeta {
+  provider: AIProviderId;             // Provider that produced the reply
+  cached: boolean;
+  cacheLayer: 'miss' | 'kv' | 'cache_api';
+  fallbackUsed: boolean;              // true when provider !== PROVIDER_ORDER[0]
+  attemptedProviders: AIProviderId[]; // Providers actually called, in order (unconfigured ones are skipped, not listed)
+}
+```
+- Next provider on: HTTP `429`, `5xx`, timeout (~8s), network error, or malformed JSON.
+- All 4 failed or unconfigured → HTTP `503` with `{ "error": "all_providers_failed", "meta": { "fallbackUsed": true, "attemptedProviders": [...] } }`; client then answers from `offline_rules`.
+
+Request JSON:
+```json
+{
+  "mode": "coach_chat | evidence_check | pain_info",
+  "userMessage": "هل فوار أستيل سيستين فعلا مفيد للتمرين والريكافري؟",
+  "cacheKey": "sha256_normalized_hex",
+  "userContext": {
+    "goalMix": { "powerlifting": 50, "bodybuilding": 30, "crossfit": 20, "hybrid": 0 },
+    "activeExercise": "barbell_back_squat",
+    "activeTweaks": { "bar_position": "low" },
+    "weeklyCnsLevel": "moderate",
+    "suppBudget": "1000 EGP",
+    "painFlag": null,
+    "todayStatus": "trained_pending"
+  }
+}
+```
+
+Response JSON:
+```json
+{
+  "replyAr": "نص الرد المختصر والطبيعي باللهجة المصرية...",
+  "evidenceGrade": "moderate",
+  "takeawayForYouAr": "بناءً على ميزانيتك وهدفك، مش أولوية قبل الكرياتين والبروتين.",
+  "safetyNoteAr": "المعلومات للتوعية وليست استشارة طبية.",
+  "suggestedSearchTerms": ["N-acetylcysteine NAC exercise recovery meta-analysis"],
+  "actions": [
+    {
+      "labelAr": "افتح تقييم المكملات",
+      "type": "OPEN_GUIDE",
+      "payload": { "route": "/nutrition" }
+    }
+  ],
+  "meta": {
+    "provider": "gemini",
+    "cached": false,
+    "cacheLayer": "miss",
+    "fallbackUsed": false,
+    "attemptedProviders": ["gemini"]
+  }
+}
+```
+
+> **Note:** Client generates safe clickable links from `suggestedSearchTerms`:
+> - PubMed: `https://pubmed.ncbi.nlm.nih.gov/?term=<encodeURIComponent(term)>`
+> - Examine: `https://examine.com/search/?q=<encodeURIComponent(term)>`
+> This eliminates fake hallucinated URLs!
+
+---
+
+## 4. Backup & Friend-Pack Export Format
+
+### Full Personal Backup (`el-coach-backup-YYYY-MM-DD.json`)
+- Includes `schemaVersion`, `exportedAt`, and all personal Dexie tables **EXCLUDING `settings.byokApiKey` by default** (explicit checkbox required if user wants to include it).
+
+### Friend Pack (`el-coach-pack-<type>-<slug>.json`)
+- `packType`: `'program' | 'exercise' | 'tweaks'`
+- Import merges cleanly by new IDs without wiping user's logs/history.
