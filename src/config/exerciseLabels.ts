@@ -1,4 +1,4 @@
-import type { Exercise, MovementPattern, MuscleGroup, PainArea } from '../db/types.ts';
+import type { Exercise, LoggedExercise, MovementPattern, MuscleGroup, PainArea } from '../db/types.ts';
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
   quads: 'الأمامية (Quads)',
@@ -65,6 +65,13 @@ export const PAIN_AREA_LABELS: Record<PainArea, string> = {
   hip: 'الحوض',
   knee: 'الركبة',
   ankle: 'الكاحل',
+};
+
+export const SWAP_REASON_LABELS: Record<NonNullable<LoggedExercise['swapReason']>, string> = {
+  busy: 'الجهاز زحمة',
+  fatigue: 'إرهاق أو شد',
+  pain: 'وجع خفيف',
+  preference: 'تفضيل',
 };
 
 export const CNS_LABELS: Record<Exercise['cnsCost'], string> = {

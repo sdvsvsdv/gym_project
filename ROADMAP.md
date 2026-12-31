@@ -27,7 +27,7 @@
   - Rest timer with subtle vibration/sound alert + screen wake-lock (`navigator.wakeLock`) when supported.
   - **Quick mid-set reaction chips:** `"تقيلة أوي"` / `"سهلة"` / `"الجهاز زحمة"` / `"حاسس بشد"` → triggers instant offline coach suggestion.
   - Post-workout quick chatty debrief saved to session log.
-- [ ] **1.4 Mid-Workout Smart & Supported Swap Engine:**
+- [x] **1.4 Mid-Workout Smart & Supported Swap Engine:**
   - Pure engine `src/engine/swapEngine.ts` matching `movementPattern`, primary muscles, equipment availability, and `isSupported` preference (e.g., Barbell Bent-Over Row → Chest-Supported Row machine OR Incline Dumbbell Bench Row).
   - UI modal with 1-tap actions: **`بدّل النهارده بس`** (session only) vs **`بدّل واحفظ في جدولي`** (updates active program).
 - [ ] **1.5 Technique Tweaks Lab (`تريكات التكنيك`):**

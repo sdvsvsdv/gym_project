@@ -6,11 +6,13 @@ import { Toast } from '../../components/Toast.tsx';
 import { useExercises } from '../../db/exerciseStore.ts';
 import { useProfile } from '../../db/profileStore.ts';
 import type { Exercise, WorkoutLog } from '../../db/types.ts';
+import type { SwapRequest } from '../../engine/swapEngine.ts';
 import { isCompleted } from '../../engine/workoutMath.ts';
 import { ExercisePicker } from './components/ExercisePicker.tsx';
 import { FinishSheet } from './components/FinishSheet.tsx';
 import { SessionExercise, sessionExerciseId } from './components/SessionExercise.tsx';
 import { SessionTools } from './components/SessionTools.tsx';
+import { SwapSheet } from './components/SwapSheet.tsx';
 import { clockText, UNIT_LABELS } from './format.ts';
 import { stopRest } from './restTimer.ts';
 import { usePainReports } from './usePainReports.ts';
@@ -21,6 +23,7 @@ import {
   renameWorkout,
   selectActive,
   setNotice,
+  swapExercise,
   useWorkouts,
 } from './workoutStore.ts';
 
@@ -76,6 +79,7 @@ function ActiveWorkout({ log }: { log: WorkoutLog }) {
   const profile = useProfile((state) => state.profile);
   const painReports = usePainReports(log.date);
   const [sheet, setSheet] = useState<'picker' | 'finish' | 'discard'>();
+  const [swap, setSwap] = useState<SwapRequest & { exerciseId: string }>();
   /** `null` when all are folded. Before any tap, the first exercise with work left is open. */
   const [opened, setOpened] = useState<string | null>();
 
@@ -101,6 +105,8 @@ function ActiveWorkout({ log }: { log: WorkoutLog }) {
     if (hasSets) setSheet('finish');
     else setNotice({ kind: 'error', text: 'سجّل مجموعة واحدة على الأقل الأول، أو الغي التمرينة من تحت.' });
   };
+  const swapping = swap && log.exercises.find(({ exerciseId }) => exerciseId === swap.exerciseId);
+  const swapSource = swap && exerciseMap.get(swap.exerciseId);
   const closeSheet = () => setSheet(undefined);
 
   return (
@@ -129,12 +135,14 @@ function ActiveWorkout({ log }: { log: WorkoutLog }) {
             log={log}
             logged={logged}
             exercise={exerciseMap.get(logged.exerciseId)}
+            replaced={exerciseMap.get(logged.replacedFromExerciseId ?? '')}
             profile={profile}
             redFlags={painReports.filter(
               ({ isRedFlag, relatedExerciseId }) => isRedFlag && relatedExerciseId === logged.exerciseId,
             )}
             expanded={openId === logged.exerciseId}
             onToggle={() => setOpened(openId === logged.exerciseId ? null : logged.exerciseId)}
+            onSwap={(request) => setSwap({ ...request, exerciseId: logged.exerciseId })}
           />
         ))}
 
@@ -178,6 +186,27 @@ function ActiveWorkout({ log }: { log: WorkoutLog }) {
           onClose={closeSheet}
         />
       )}
+      {swap && swapping && swapSource && (
+        <SwapSheet
+          log={log}
+          logged={swapping}
+          source={swapSource}
+          exerciseMap={exerciseMap}
+          availableEquipment={profile?.availableEquipment}
+          request={{
+            ...swap,
+            // Pain already known today still earns a warning, whatever the reason for this swap.
+            discomfortArea:
+              swap.discomfortArea ?? swapping.discomfortArea ?? painReports.find(({ isRedFlag }) => isRedFlag)?.area,
+          }}
+          onSwap={(choice) => {
+            void swapExercise(log.id, swap.exerciseId, choice, profile?.estimated1RM).then(
+              (saved) => saved && setOpened(choice.to.id),
+            );
+          }}
+          onClose={() => setSwap(undefined)}
+        />
+      )}
       {sheet === 'finish' && (
         <FinishSheet
           log={log}
@@ -204,7 +233,7 @@ function ActiveWorkout({ log }: { log: WorkoutLog }) {
           كل المجموعات اللي سجلتها في التمرينة دي هتتمسح، ومش هترجع.
         </ConfirmSheet>
       )}
-      <Toast notice={notice} onClose={clearNotice} />
+      <Toast low notice={notice} onClose={clearNotice} />
     </>
   );
 }

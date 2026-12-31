@@ -4,7 +4,7 @@ import { CoachFab } from '../features/coach/CoachFab.tsx';
 import { useDockVisible, WorkoutDock } from '../features/workout/components/WorkoutDock.tsx';
 import { AppHeader } from './AppHeader.tsx';
 import { BottomNav } from './BottomNav.tsx';
-import { screenTitle } from './navigation.ts';
+import { ACTIVE_WORKOUT_PATH, screenTitle } from './navigation.ts';
 import { ScreenBoundary } from './ScreenBoundary.tsx';
 import { UpdateToast } from './UpdateToast.tsx';
 
@@ -49,7 +49,7 @@ export function AppShell() {
           <Outlet />
         </ScreenBoundary>
       </main>
-      <CoachFab />
+      {pathname !== ACTIVE_WORKOUT_PATH && <CoachFab />}
       <WorkoutDock />
       <BottomNav />
     </div>

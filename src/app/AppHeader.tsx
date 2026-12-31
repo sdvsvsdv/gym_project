@@ -1,12 +1,14 @@
 import { ChevronRight, Settings } from 'lucide-react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { parentPath, SETTINGS_PATH } from './navigation.ts';
+import { CoachHeaderButton } from '../features/coach/CoachFab.tsx';
+import { ACTIVE_WORKOUT_PATH, parentPath, SETTINGS_PATH } from './navigation.ts';
 import { useGoBack } from './useGoBack.ts';
 import { useOnlineStatus } from './useOnlineStatus.ts';
 
 export function AppHeader({ title }: { title: string }) {
   const online = useOnlineStatus();
-  const parent = parentPath(useLocation().pathname);
+  const { pathname } = useLocation();
+  const parent = parentPath(pathname);
 
   // Going back, instead of opening the parent, keeps the list where the user left it.
   const goBack = useGoBack(parent ?? '/');
@@ -32,17 +34,20 @@ export function AppHeader({ title }: { title: string }) {
           />
           <span className={online ? 'sr-only' : undefined}>{online ? 'متصل بالنت' : 'من غير نت'}</span>
         </span>
-        <NavLink
-          to={SETTINGS_PATH}
-          aria-label="الإعدادات"
-          className={({ isActive }) =>
-            `ms-auto grid size-11 place-items-center rounded-full active:bg-surface-raised ${
-              isActive ? 'text-accent' : 'text-ink-muted'
-            }`
-          }
-        >
-          <Settings aria-hidden className="size-6" />
-        </NavLink>
+        <div className="ms-auto flex items-center gap-1">
+          {pathname === ACTIVE_WORKOUT_PATH && <CoachHeaderButton />}
+          <NavLink
+            to={SETTINGS_PATH}
+            aria-label="الإعدادات"
+            className={({ isActive }) =>
+              `grid size-11 place-items-center rounded-full active:bg-surface-raised ${
+                isActive ? 'text-accent' : 'text-ink-muted'
+              }`
+            }
+          >
+            <Settings aria-hidden className="size-6" />
+          </NavLink>
+        </div>
       </div>
     </header>
   );

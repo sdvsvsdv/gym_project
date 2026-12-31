@@ -6,6 +6,7 @@ import type { WeightUnit } from '../../../utils/numbers.ts';
 import { e1RMText, effortText, setLabels, setText } from '../format.ts';
 import { deleteWorkout } from '../workoutStore.ts';
 import { SessionStats } from './SessionStats.tsx';
+import { SwapNote } from './SwapNote.tsx';
 
 interface LogSheetProps {
   log: WorkoutLog;
@@ -47,13 +48,15 @@ export function LogSheet({ log, exerciseMap, unit, onClose }: LogSheetProps) {
         </p>
       )}
       <ul className="mt-4 space-y-4">
-        {log.exercises.map(({ exerciseId, sets }) => {
+        {log.exercises.map((logged) => {
+          const { exerciseId, sets, replacedFromExerciseId } = logged;
           const labels = setLabels(sets);
           return (
             <li key={exerciseId}>
               <h3 className="font-semibold wrap-anywhere">
                 {exerciseMap.get(exerciseId)?.nameAr ?? 'تمرينة ممسوحة'}
               </h3>
+              <SwapNote logged={logged} replaced={exerciseMap.get(replacedFromExerciseId ?? '')} />
               <ol className="mt-1 divide-y divide-line">
                 {sets.map((set, i) => {
                   const e1RM = e1RMText(set, unit);

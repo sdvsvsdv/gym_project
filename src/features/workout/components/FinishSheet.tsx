@@ -53,7 +53,9 @@ export function FinishSheet({ log, exerciseMap, profile, painReports, onClose, o
         nameAr: exerciseMap.get(record.exerciseId)?.nameAr ?? 'التمرينة',
         e1RMKg: record.e1RMKg,
       },
-      hadPain: log.exercises.some(({ feelingTag }) => feelingTag === 'pain' || feelingTag === 'tightness'),
+      hadPain: log.exercises.some(
+        ({ feelingTag, swapReason }) => feelingTag === 'pain' || feelingTag === 'tightness' || swapReason === 'pain',
+      ),
       hadRedFlag: painReports.some(({ isRedFlag }) => isRedFlag),
       hadTweak: log.exercises.some(({ activeTweaksSnapshot }) => activeTweaksSnapshot !== undefined),
     });

@@ -14,6 +14,14 @@ import type {
 } from '../../db/types.ts';
 import { isPainRedFlag } from '../../engine/coachRules.ts';
 import {
+  applySwapToProgram,
+  swapInSession,
+  swapRootId,
+  withoutPreferredSwap,
+  withPreferredSwap,
+  type SwapReason,
+} from '../../engine/swapEngine.ts';
+import {
   isCompleted,
   lastPerformance,
   mergeSet,
@@ -93,8 +101,20 @@ async function attempt<T>(write: () => Promise<T>): Promise<T | undefined> {
   }
 }
 
+/** `change` receives the stored preferences, so two quick changes cannot undo each other. */
+const editPrefs = (change: (prefs: WorkoutPrefs) => WorkoutPrefs) =>
+  db.transaction('rw', db.settings, async () => {
+    const settings = await db.settings.get('app');
+    await db.settings.update('app', { workoutPrefs: change(settings?.workoutPrefs ?? DEFAULT_PREFS) });
+  });
+
 export const savePrefs = (changes: Partial<WorkoutPrefs>) =>
-  attempt(() => db.settings.update('app', { workoutPrefs: { ...useWorkouts.getState().prefs, ...changes } }));
+  attempt(() => editPrefs((prefs) => ({ ...prefs, ...changes })));
+
+export const forgetPreferredSwap = (originalId: string) =>
+  attempt(() =>
+    editPrefs((prefs) => ({ ...prefs, preferredSwaps: withoutPreferredSwap(prefs.preferredSwaps, originalId) })),
+  );
 
 // --- Session ---
 
@@ -182,6 +202,71 @@ export const removeExercise = (logId: string, exerciseId: string) =>
     ...log,
     exercises: log.exercises.filter((exercise) => exercise.exerciseId !== exerciseId),
   }));
+
+// --- Swaps ---
+
+export interface SwapChoice {
+  to: Exercise;
+  reason: SwapReason;
+  /** Also change the program, or remember the favourite while there is none. */
+  remember: boolean;
+  /** The user confirmed losing the completed sets of the old exercise. */
+  discardCompleted: boolean;
+}
+
+const SWAP_NOTICES = {
+  session: 'اتبدّل النهارده بس.',
+  program: 'اتبدّل النهارده واتحفظ في جدولك.',
+  preferred: 'اتبدّل النهارده واتحفظ كبديلك المفضّل (لما تفعل جدول في 2.1 هيتطبق عليه تلقائي)',
+  original: 'رجعت لتمرينتك الأصلية، ومفيش بديل مفضّل ليها.',
+};
+
+/** Swaps in the session, and where asked in the program or favourites, all in one transaction. */
+export async function swapExercise(
+  logId: string,
+  fromExerciseId: string,
+  { to, reason, remember, discardCompleted }: SwapChoice,
+  estimated1RM: UserProfile['estimated1RM'] | undefined,
+): Promise<boolean> {
+  const { logs } = useWorkouts.getState();
+  const saved = await attempt(() =>
+    db.transaction('rw', db.workoutLogs, db.programs, db.settings, async (): Promise<keyof typeof SWAP_NOTICES> => {
+      const log = await db.workoutLogs.get(logId);
+      const from = log?.exercises.find(({ exerciseId }) => exerciseId === fromExerciseId);
+      if (!log || !isActive(log) || !from) throw new Error('Session is no longer open');
+      const exercises = swapInSession(log.exercises, fromExerciseId, {
+        toExerciseId: to.id,
+        reason,
+        last: lastPerformance(logs, to.id)?.sets[0],
+        ref1RMKg: reference1RM(to, estimated1RM, logs)?.kg,
+        discardCompleted,
+        newId: () => crypto.randomUUID(),
+      });
+      if (exercises === log.exercises) throw new Error(`Already in the session: ${to.id}`);
+      await db.workoutLogs.put({ ...log, exercises: [...exercises] });
+      if (!remember) return 'session';
+
+      const rootId = swapRootId(from);
+      const program = log.programId ? await db.programs.get(log.programId) : undefined;
+      if (program && log.programDayId) {
+        // The slot holds the planned exercise, or an earlier replacement that was saved to it.
+        for (const id of [rootId, fromExerciseId]) {
+          const updated = applySwapToProgram(program, log.programDayId, id, to.id);
+          if (updated === program) continue;
+          await db.programs.put({ ...updated, updatedAt: new Date().toISOString() });
+          return 'program';
+        }
+      }
+      await editPrefs((prefs) => ({
+        ...prefs,
+        preferredSwaps: withPreferredSwap(prefs.preferredSwaps, rootId, to.id),
+      }));
+      return rootId === to.id ? 'original' : 'preferred';
+    }),
+  );
+  if (saved) setNotice({ kind: 'success', text: SWAP_NOTICES[saved] });
+  return saved !== undefined;
+}
 
 // --- Sets. `ref1RMKg` is what `%1RM` is measured against. ---
 

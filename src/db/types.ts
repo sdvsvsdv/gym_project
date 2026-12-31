@@ -360,6 +360,7 @@ export interface WorkoutPrefs {
   sound: boolean;              // Soft beep when the rest ends
   keepAwake: boolean;          // Screen stays on during a session
   effortScale: 'rpe' | 'rir';  // Scale the logger asks for. Both are always stored
+  preferredSwaps?: Record<string, string>; // Original exercise id → favourite replacement id. Task 2.1 applies them to new programs
 }
 
 export interface AppSettings {

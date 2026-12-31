@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChoiceChip } from '../../../components/ChoiceChip.tsx';
 import type { CoachActionChip, Exercise, LoggedExercise, UserProfile } from '../../../db/types.ts';
 import { getMidSetCoachReply, type FeelingChip, type MidSetReply } from '../../../engine/coachRules.ts';
+import type { SwapRequest } from '../../../engine/swapEngine.ts';
 import { isCompleted } from '../../../engine/workoutMath.ts';
 import type { WeightUnit } from '../../../utils/numbers.ts';
 import { CoachActions } from '../../coach/CoachActions.tsx';
@@ -25,10 +26,11 @@ interface FeelingPanelProps {
   unit: WeightUnit;
   tone: UserProfile['preferredTone'] | undefined;
   ref1RMKg: number | undefined;
+  onSwap: (request: SwapRequest) => void;
 }
 
 /** Quick reactions between sets, each with an instant answer from the offline coach. */
-export function FeelingPanel({ logId, logged, exercise, unit, tone, ref1RMKg }: FeelingPanelProps) {
+export function FeelingPanel({ logId, logged, exercise, unit, tone, ref1RMKg, onSwap }: FeelingPanelProps) {
   const { exerciseId, sets, feelingTag } = logged;
   // Kept as it was given: the next set must not rewrite advice about the last one.
   const [reply, setReply] = useState<MidSetReply>();
@@ -42,22 +44,28 @@ export function FeelingPanel({ logId, logged, exercise, unit, tone, ref1RMKg }: 
       unit,
       exerciseId,
       lastSet: sets.filter(isCompleted).at(-1) ?? sets[0],
-      hasSwaps: exercise !== undefined && exercise.directSwapIds.length + exercise.supportedSwapIds.length > 0,
+      canSwap: exercise !== undefined,
       ...answers,
     });
 
   const choose = (feeling: FeelingChip) => {
     setApplied(false);
+    if (feeling === 'busy') {
+      // A busy machine says nothing about the body, so only a swap leaves a mark on the log.
+      setOpen(feeling);
+      setReply(replyTo(feeling));
+      if (exercise) onSwap({ reason: 'busy' });
+      return;
+    }
     if (open === feeling) {
       setOpen(undefined);
       setReply(undefined);
-      if (feeling !== 'busy') void setFeeling(logId, exerciseId, undefined);
+      void setFeeling(logId, exerciseId, undefined);
       return;
     }
     setOpen(feeling);
     setReply(feeling === 'pain' ? undefined : replyTo(feeling));
-    // A busy machine says nothing about the body, so it leaves no mark on the log.
-    if (feeling !== 'busy') void setFeeling(logId, exerciseId, feeling);
+    void setFeeling(logId, exerciseId, feeling);
   };
 
   const submitPain = async (answers: PainAnswers) => {
@@ -115,7 +123,11 @@ export function FeelingPanel({ logId, logged, exercise, unit, tone, ref1RMKg }: 
           ) : (
             reply.actions.length > 0 && (
               <div className="mt-3">
-                <CoachActions actions={reply.actions} onAdjustLoad={(payload) => void adjust(payload)} />
+                <CoachActions
+                  actions={reply.actions}
+                  onAdjustLoad={(payload) => void adjust(payload)}
+                  onSwap={(payload) => onSwap(payload as unknown as SwapRequest)}
+                />
               </div>
             )
           )}

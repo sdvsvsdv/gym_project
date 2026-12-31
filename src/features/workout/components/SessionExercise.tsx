@@ -1,10 +1,11 @@
-import { BookOpen, ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { exercisePath } from '../../../app/navigation.ts';
 import { ConfirmSheet } from '../../../components/Sheet.tsx';
 import type { Exercise, LoggedExercise, LoggedSet, PainReport, UserProfile, WorkoutLog } from '../../../db/types.ts';
 import { getMidSetCoachReply, setsLabel } from '../../../engine/coachRules.ts';
+import type { SwapRequest } from '../../../engine/swapEngine.ts';
 import { isCompleted, lastPerformance, reference1RM, type SetChanges } from '../../../engine/workoutMath.ts';
 import { setLabels, setText, workingSetsOf } from '../format.ts';
 import { startRest, stopRest } from '../restTimer.ts';
@@ -21,6 +22,7 @@ import { FeelingPanel } from './FeelingPanel.tsx';
 import { SetEditor } from './SetEditor.tsx';
 import { SetRow } from './SetRow.tsx';
 import { StopBanner } from './StopBanner.tsx';
+import { SwapNote } from './SwapNote.tsx';
 
 const LAST_SETS_SHOWN = 4;
 
@@ -32,15 +34,18 @@ interface SessionExerciseProps {
   logged: LoggedExercise;
   /** Missing when a custom exercise was deleted. */
   exercise: Exercise | undefined;
+  /** Planned exercise this one stands in for, if it is still in the library. */
+  replaced: Exercise | undefined;
   profile: UserProfile | undefined;
   redFlags: readonly PainReport[];
   expanded: boolean;
   onToggle: () => void;
+  onSwap: (request: SwapRequest) => void;
 }
 
 /** One exercise of the session in progress: its sets, last time's numbers and how it feels. */
 export function SessionExercise(props: SessionExerciseProps) {
-  const { log, logged, exercise, profile, redFlags, expanded, onToggle } = props;
+  const { log, logged, exercise, replaced, profile, redFlags, expanded, onToggle, onSwap } = props;
   const { logs, prefs } = useWorkouts();
   const [picked, setPicked] = useState<string>();
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -96,24 +101,38 @@ export function SessionExercise(props: SessionExerciseProps) {
         </button>
       </h3>
 
+      <SwapNote logged={logged} replaced={replaced} />
+
       {expanded && (
         <div className="mt-2 space-y-3">
-          <div className="flex items-center gap-2 text-sm">
-            <p className="min-w-0 flex-1 leading-relaxed text-ink-muted">
-              {last ? (
-                <>
-                  آخر مرة:{' '}
-                  <bdi dir="ltr" className="font-medium text-ink tabular-nums">
-                    {last.sets
-                      .slice(0, LAST_SETS_SHOWN)
-                      .map((set) => setText(set, unit))
-                      .join(' · ')}
-                  </bdi>
-                </>
-              ) : (
-                'أول مرة تسجلها. ابدأ خفيف.'
-              )}
-            </p>
+          <p className="text-sm leading-relaxed text-ink-muted">
+            {last ? (
+              <>
+                آخر مرة:{' '}
+                <bdi dir="ltr" className="font-medium text-ink tabular-nums">
+                  {last.sets
+                    .slice(0, LAST_SETS_SHOWN)
+                    .map((set) => setText(set, unit))
+                    .join(' · ')}
+                </bdi>
+              </>
+            ) : (
+              'أول مرة تسجلها. ابدأ خفيف.'
+            )}
+          </p>
+          <div className="flex items-center justify-end gap-2">
+            {/* A red flag stops the movement. Looking for another lift is not the next step. */}
+            {exercise && !stopped && (
+              <button
+                type="button"
+                aria-label={`بدّل ${nameAr}`}
+                onClick={() => onSwap({ reason: 'preference' })}
+                className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line px-3 font-semibold active:bg-surface-raised"
+              >
+                <ArrowLeftRight aria-hidden className="size-5" />
+                بدّل
+              </button>
+            )}
             {exercise && (
               <Link
                 to={exercisePath(exerciseId)}
@@ -136,7 +155,7 @@ export function SessionExercise(props: SessionExerciseProps) {
           {stopped && (
             <div>
               <StopBanner
-                reply={getMidSetCoachReply({ feeling: 'pain', unit, exerciseId, hasSwaps: false, severity: 5 })}
+                reply={getMidSetCoachReply({ feeling: 'pain', unit, exerciseId, canSwap: false, severity: 5 })}
               />
               <button
                 type="button"
@@ -197,6 +216,7 @@ export function SessionExercise(props: SessionExerciseProps) {
                 unit={unit}
                 tone={profile?.preferredTone}
                 ref1RMKg={reference?.kg}
+                onSwap={onSwap}
               />
             </>
           )}

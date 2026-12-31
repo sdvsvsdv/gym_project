@@ -384,6 +384,7 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
         sound: bool,
         keepAwake: bool,
         effortScale: oneOf({ rpe: true, rir: true }),
+        preferredSwaps: optional(record(text, text)),
       }),
     ),
     schemaVersion: num,

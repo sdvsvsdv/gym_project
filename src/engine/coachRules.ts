@@ -11,6 +11,7 @@ import type {
 import { addDays, weekdayOf } from '../utils/dates.ts';
 import { fromKg, toKg, type WeightUnit } from '../utils/numbers.ts';
 import { computeAttendanceStats } from './attendance.ts';
+import type { SwapRequest } from './swapEngine.ts';
 import { cnsTier, sessionTotals, topE1RM, type CnsTier } from './workoutMath.ts';
 
 export { computeAttendanceStats } from './attendance.ts';
@@ -304,9 +305,12 @@ export interface MidSetInput {
   tone?: UserProfile['preferredTone'] | undefined;
   unit: WeightUnit;
   exerciseId: string;
+  /** Where it hurts, from the triage. */
+  area?: PainReport['area'] | undefined;
   /** The set the feeling is about. Missing before the first one. */
   lastSet?: Pick<LoggedSet, 'weight' | 'reps'> | undefined;
-  hasSwaps: boolean;
+  /** `false` when the exercise was deleted from the library, or must simply stop. */
+  canSwap: boolean;
   /** Pain only: the answers of the triage, as far as they are filled in. */
   symptomType?: PainReport['symptomType'] | undefined;
   severity?: number | undefined;
@@ -330,6 +334,12 @@ const adjustLoad = (labelAr: string, payload: { weightKg?: number; reps?: number
   payload,
 });
 
+const openSwaps = (labelAr: string, request: SwapRequest): CoachActionChip => ({
+  labelAr,
+  type: 'SWAP_EXERCISE',
+  payload: { ...request },
+});
+
 /** A loadable weight 5 to 10% lighter. `undefined` when plates cannot land in that range. */
 function lighterWeight(weight: number, step: number): number | undefined {
   const target = Math.floor((weight * 0.95) / step + 1e-6) * step;
@@ -338,13 +348,12 @@ function lighterWeight(weight: number, step: number): number | undefined {
 
 /** Instant answer to a feeling chip. Short enough to read between two sets. */
 export function getMidSetCoachReply(input: MidSetInput): MidSetReply {
-  const { feeling, unit, exerciseId, lastSet, hasSwaps } = input;
+  const { feeling, unit, exerciseId, lastSet, canSwap } = input;
   const say: Say = (buddy, brief) => (input.tone === 'concise_pro' ? brief : buddy);
   const step = LOAD_STEP[unit];
   const weight = fromKg(lastSet?.weight ?? 0, unit);
   const reps = lastSet?.reps ?? 0;
   const exercisePage = `/exercises/${encodeURIComponent(exerciseId)}`;
-  const swaps = hasSwaps ? [openScreen('شوف البدايل', exercisePage)] : [];
 
   switch (feeling) {
     case 'too_heavy': {
@@ -393,11 +402,9 @@ export function getMidSetCoachReply(input: MidSetInput): MidSetReply {
         titleAr: say('عادي، الجيم كله هنا النهارده.', 'الجهاز مشغول.'),
         linesAr: [
           say('اسأل اللي عليه فاضله كام مجموعة، وممكن تبدّلوا سوا.', 'اسأل فاضل كام مجموعة، أو بدّلوا سوا.'),
-          hasSwaps
-            ? 'أو خد بديل من صفحة التمرينة وضيفه لتمرينتك من هناك. التبديل بضغطة واحدة جاي في التحديث الجاي.'
-            : 'أو العب تمرينة تانية وارجعلها. التبديل بضغطة واحدة جاي في التحديث الجاي.',
+          canSwap ? 'أو خد بديل قريب منها بضغطة واحدة.' : 'أو العب تمرينة تانية وارجعلها.',
         ],
-        actions: swaps,
+        actions: canSwap ? [openSwaps('شوف البدايل', { reason: 'busy' })] : [],
       };
     case 'tightness':
       return {
@@ -411,7 +418,12 @@ export function getMidSetCoachReply(input: MidSetInput): MidSetReply {
           ),
           'لو ده وجع مش شد، دوس «حاسس بوجع».',
         ],
-        actions: [openScreen(hasSwaps ? 'التكنيك والبدايل' : 'راجع التكنيك', exercisePage)],
+        actions: [
+          ...(canSwap
+            ? [openSwaps('هات بديل مدعوم (ضهرك مسنود)', { reason: 'fatigue', supportedOnly: true })]
+            : []),
+          openScreen('راجع التكنيك', exercisePage),
+        ],
       };
     case 'pain':
       return isPainRedFlag(input.symptomType, input.severity)
@@ -433,7 +445,14 @@ export function getMidSetCoachReply(input: MidSetInput): MidSetReply {
               'لو خفيف: وقّف لحظة، راجع مسكتك ووقفتك، وكمّل أخف بمدى مريح أو بديل مسنود.',
               'لو زاد أو بقى حاد، وقّف التمرينة على طول.',
             ],
-            actions: swaps,
+            actions: canSwap
+              ? [
+                  openSwaps('شوف بديل أخف على المفصل', {
+                    reason: 'pain',
+                    ...(input.area && { discomfortArea: input.area }),
+                  }),
+                ]
+              : [],
           };
   }
 }
