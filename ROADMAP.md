@@ -7,7 +7,7 @@
 ## Phase 0 — Foundation & Local-First Shell
 - [x] **0.1 Scaffold & Tooling:** Initialize Vite + React + TypeScript (strict) + Tailwind CSS + `lucide-react` + `zustand` + `dexie` + `vite-plugin-pwa`. Configure `HashRouter` and dynamic `base` path for GitHub Pages.
 - [x] **0.2 RTL Theme & Layout Shell:** Load Arabic-friendly font (e.g., `Cairo` or `IBM Plex Sans Arabic` with clean numeric tabular figures for weights/reps). Dark-mode gym UI, bottom navigation bar (5 tabs max: `اليوم`, `التمرين`, `البرامج`, `المكملات`, `الأدلة`), persistent floating **El-Coach FAB** placeholder, ≥ 44px touch targets.
-- [ ] **0.3 IndexedDB Layer & Backup:** Implement Dexie database from `DATA_SCHEMA.md` (empty seeded hooks first), versioning strategy, and **Settings → Export JSON / Import JSON** (full restore with schema validation + overwrite preview).
+- [x] **0.3 IndexedDB Layer & Backup:** Implement Dexie database from `DATA_SCHEMA.md` (empty seeded hooks first), versioning strategy, and **Settings → Export JSON / Import JSON** (full restore with schema validation + overwrite preview).
 - [ ] **0.4 First-Run Onboarding (Quick & Friendly):** Conversational 4-step Egyptian Arabic wizard: Name/nickname, Discipline Mix sliders (Powerlifting / Hypertrophy / CrossFit / Hybrid + Mobility/Grip/Core flags), Weekly days (2–6) & gym equipment profile, Supplement monthly budget (EGP) + optional body-lever notes. Saves to `profile`.
 
 ---
