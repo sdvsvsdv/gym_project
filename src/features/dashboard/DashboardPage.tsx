@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { Toast, type Notice } from '../../components/Toast.tsx';
 import type { ISODate } from '../../db/types.ts';
 import { useToday } from '../../utils/useToday.ts';
@@ -10,6 +10,14 @@ import { BriefingCard } from './components/BriefingCard.tsx';
 import { CheckInForm } from './components/CheckInForm.tsx';
 import { DaySheet } from './components/DaySheet.tsx';
 import { WeekCard } from './components/WeekCard.tsx';
+
+// An extra: if it cannot load, the screen goes on without it.
+const LateCaffeineNote = lazy(() =>
+  import('../nutrition/LateCaffeineNote.tsx').then(
+    ({ LateCaffeineNote: Note }) => ({ default: Note }),
+    () => ({ default: () => null }),
+  ),
+);
 
 /** Today at a glance: the coach's briefing, the check-in and the week's rhythm. */
 export function DashboardPage() {
@@ -26,6 +34,11 @@ export function DashboardPage() {
     <>
       <div className="space-y-3">
         <BriefingCard showWarmup={!entry} />
+        {status === 'ready' && (
+          <Suspense fallback={null}>
+            <LateCaffeineNote />
+          </Suspense>
+        )}
 
         {status === 'ready' ? (
           <>

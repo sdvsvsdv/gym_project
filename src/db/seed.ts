@@ -1,6 +1,7 @@
 import { BUILT_IN_EXERCISE_IDS } from './builtInExerciseIds.ts';
 import { BUILT_IN_GUIDE_IDS } from './builtInGuideIds.ts';
 import { BUILT_IN_ROUTINE_IDS } from './builtInRoutineIds.ts';
+import { BUILT_IN_SUPPLEMENT_IDS } from './builtInSupplementIds.ts';
 import { db, SCHEMA_VERSION, type TableRows } from './database.ts';
 import type { AppSettings } from './types.ts';
 
@@ -15,7 +16,7 @@ export async function openDatabase(): Promise<void> {
   });
 }
 
-type SeededTable = 'exercises' | 'stretchRoutines' | 'equipmentGuides';
+type SeededTable = 'exercises' | 'stretchRoutines' | 'equipmentGuides' | 'supplements';
 
 async function missingIds(table: SeededTable, builtInIds: readonly string[]): Promise<Set<string>> {
   const known = new Set(await db.table(table).toCollection().primaryKeys());
@@ -62,7 +63,12 @@ const seedEquipmentGuides = () =>
     BUILT_IN_GUIDE_IDS,
     async () => (await import('./seedEquipmentGuides.ts')).SEED_EQUIPMENT_GUIDES,
   );
-async function seedSupplements() {} // task 2.4
+const seedSupplements = () =>
+  seedMissing(
+    'supplements',
+    BUILT_IN_SUPPLEMENT_IDS,
+    async () => (await import('./seedSupplements.ts')).SEED_SUPPLEMENTS,
+  );
 
 /** Opens the database and fills in whatever is missing. Safe to call repeatedly. */
 export async function ensureSeeded(): Promise<void> {
@@ -71,5 +77,5 @@ export async function ensureSeeded(): Promise<void> {
   // Extras: trouble with them must not hide the exercise library, which waits for this function.
   await seedStretchRoutines().catch((error: unknown) => console.warn(error));
   await seedEquipmentGuides().catch((error: unknown) => console.warn(error));
-  await seedSupplements();
+  await seedSupplements().catch((error: unknown) => console.warn(error));
 }

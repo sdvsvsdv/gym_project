@@ -64,9 +64,10 @@
   - **Equipment Guide:** Lifting belt sizing + **per-lift placement, tightness & bracing differences for Squat vs Bench vs Deadlift** (SVG diagram for each), lifting straps (lasso/figure-8/sizing), wrist wraps, knee sleeves, chalk, shoes (flats vs lifters) — interactive checklists + SVG diagrams.
   - **Discipline Minor Muscles Checklist:** Neck, tibialis anterior, soleus, rotator cuff, rear delts, adductors, forearms/grip, obliques/TVA, spinal erectors — mapped to user's selected goal mix.
   - **Common Pain Triage & Relief Guide:** Shoulder, traps/neck, elbow, lower back, knee, wrist, hip. Strictly separates **Red Flags (STOP)** from mild tightness; provides safe between-set tweaks, warm-up fixes, swap links, and long-term prehab strengthening.
-- [ ] **2.4 Supplement Sidekick & Hidden Intake ("الفتات"):**
+- [x] **2.4 Supplement Sidekick & Hidden Intake ("الفتات"):**
   - **Supplements Stack:** Daily schedule + reminder checklist, dosing/timing notes, **Budget & Need ROI Evaluator** (scores supplements as Essential / Useful / Situational / Skip based on user goal, diet gaps, and monthly budget in EGP/USD).
   - **Hidden Intake Tracker ("الفتات"):** Ultra-fast 2-tap logger for energy drinks, sauces (mayo, ranch, ketchup), cheese slices, added sugar, iced coffee/creamer. Tracks cumulative **weekly hidden kcal, sugar (g), and caffeine (mg)** + sleep cutoff warning (no heavy caffeine within 8 hours of bedtime).
+  - Pure engine `nutritionEngine.ts`; built-in catalog `src/db/seedSupplements.ts` (lazy). Screens in `src/features/nutrition/`: `/nutrition` with tabs `جرعاتي`, `الميزانية والـ ROI`, `الفتات والكافيين`, plus a lazy late-caffeine note on `اليوم`.
 - [ ] **2.5 Free-Tier Cloudflare Worker AI Proxy (`worker/`):**
   - Deployable standalone Cloudflare Worker with CORS allowlist, invite header token (`X-App-Token`), basic per-IP/token rate limiting, **KV/Cache API shared response cache**, and **mandatory sequential provider failover chain** (all 4 implemented, always tried in this order):
     1. `gemini` — Google Gemini API free tier

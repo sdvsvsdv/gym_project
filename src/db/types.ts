@@ -268,14 +268,25 @@ export interface SupplementItem {
   category: 'performance' | 'health' | 'recovery' | 'hydration' | 'experimental';
   doseText: string;            // e.g. "5g daily"
   timingAr: string;            // e.g. "أي وقت مع أكل أو بعد التمرين"
-  monthlyCostEst: number;      // User currency
+  monthlyCostEst: number;      // In `priceCurrency`. Derived from the pack fields when they exist, 0 when unknown
   evidenceGrade: EvidenceGrade;
-  roiScore: number;            // 0..100 computed by supplementRoi.ts
+  roiScore: number;            // 0..100. Snapshot of `nutritionEngine.ts` on the last save: screens always recompute it
   roiVerdict: 'essential' | 'useful' | 'situational' | 'skip';
   reasonAr: string;            // Why the user wants it
   isActiveInStack: boolean;    // Reminder active if true
   reminderTime?: string;       // "HH:MM"
   notesAr?: string;
+  packPrice?: number;          // Price of one pack. Missing: not priced yet
+  packServings?: number;       // Doses in one pack
+  weeklyServings?: number;     // Doses a week. Missing: 7
+  priceCurrency?: 'EGP' | 'USD'; // Prices are never converted: one in another currency counts as unknown. Missing: the profile's currency
+  isPriceEstimate?: boolean;   // Built-in rough price the user has not confirmed yet
+  caffeineMg?: number;         // Per dose
+  goalFit?: Partial<Record<Discipline, number>>; // 0..1, how much each discipline gains from it. Missing share: 0.5
+  isNeedBased?: boolean;       // Only helps when something is lacking (vitamins, minerals): never ranked above optional
+  foodFirstAr?: string;        // Everyday food that does the same job
+  cautionAr?: string;
+  isCustom?: boolean;
 }
 
 export interface SupplementLog {
@@ -283,7 +294,8 @@ export interface SupplementLog {
   date: ISODate;
   supplementId: string;
   taken: boolean;
-  takenAt?: ISOTimestamp;
+  takenAt?: ISOTimestamp;      // Missing when a past day is ticked later
+  caffeineMg?: number;         // Snapshot of the dose, so later edits never rewrite history
 }
 
 // --- hiddenIntakeLogs ---
@@ -292,9 +304,9 @@ export interface HiddenIntakeLog {
   id: string;
   date: ISODate;
   timestamp: ISOTimestamp;
-  category: 'energy_drink' | 'sauce' | 'sugar_drink' | 'cheese' | 'coffee_addon' | 'snack';
+  category: 'energy_drink' | 'sauce' | 'sugar_drink' | 'cheese' | 'coffee_addon' | 'snack' | 'sweets';
   labelAr: string;             // e.g. "ريد بول صغير", "معلقة مايونيز", "جبنة شيدر شريحة"
-  estKcal: number;
+  estKcal: number;             // All three are per serving: totals multiply by `servings`
   estSugarG: number;
   estCaffeineMg: number;
   servings: number;

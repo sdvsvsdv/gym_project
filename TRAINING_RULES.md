@@ -214,12 +214,19 @@ If user selects ANY of: `sharp_pain`, `numbness` (tingling/radiating), `instabil
 
 ## 10. Supplements ROI, Hidden Intake ("الفتات") & Evidence Checker
 
-### Supplement ROI Rubric (`0..100`)
+### Supplement ROI Rubric (`0..100`, `src/engine/nutritionEngine.ts`)
 Weighted heuristic tailored to the user's `goalMix`, `reason`, and `monthlySuppBudget`:
 - **Evidence Grade:** `strong` (+50), `moderate` (+30), `weak` (+10), `myth` (-20), `safety_caution` (cap score ≤ 25 & warn)
 - **Goal Alignment:** matches user's active goal mix (+25 max)
 - **Budget Fit:** `monthlyCostEst / monthlySuppBudget`:
   - `<= 25%` → +25 | `26–50%` → +15 | `> 50%` → -10 *(flags "ممكن يكون غالي مقارنة بالعائد — خلّي الأساسيات الأول!")*
+  - The bonus is multiplied by the goal match, so being cheap never makes an irrelevant supplement look good. The `-10` is not.
+  - No budget (`0`) or no price in the user's currency → `0`. Prices are **never** converted between EGP and USD.
+  - Strong evidence + goal match `>= 95%` (creatine) always gets the full `+25`: a tight budget makes it the first buy.
+- **Goal match:** `goalFit` (0..1 per discipline) averaged with the `goalMix` percentages as weights.
+- **Caps:** need-based vitamins and minerals `<= 49` (the app cannot know a deficiency), anything below strong evidence `<= 74`.
+- **Monthly cost:** `packPrice / packServings × weeklyServings × 30 / 7`.
+- **Over budget:** suggest dropping the lowest score first until the stack fits. Never suggest dropping the best one.
 - **Verdict Mapping:**
   - `>= 75`: `essential` (أساسي — يستاهل فلوسك)
   - `50–74`: `useful` (مفيد لو الميزانية سامحة)
@@ -231,6 +238,9 @@ Weighted heuristic tailored to the user's `goalMix`, `reason`, and `monthlySuppB
 - Track **7-day totals** for `estKcal`, `estSugarG`, `estCaffeineMg`.
 - Friendly visual insight (no shaming!): e.g., *"الصوصات ومشروبات الطاقة الأسبوع ده ضافوا ~1,400 كالوري و 95 جم سكر — دول تقريباً يعادلوا يوم كامل أكل!"*
 - **Caffeine Cutoff Warning:** If user logs `energy_drink` or heavy `coffee_addon` within **8 hours of `profile.bedtimeHour`**, gently flag sleep/recovery impact!
+  - Cutoff hour = `(bedtimeHour - 8 + 24) % 24`. The window is `cutoff <= now < bedtime`, on either side of midnight. The 5 hours after bedtime still warn ("ده وقت نومك").
+  - One serving under 30 mg (e.g., chocolate) never triggers it. Supplements with caffeine count too.
+- **Daily caffeine:** amber above 400 mg a day (drinks + supplements). A general caution for healthy adults, never worded as a medical rule.
 
 ### Evidence Checker Rules (e.g., NAC / فوار أستيل سيستين)
 1. Check `db.aiCache` (normalized key) FIRST → return instant cached card if unexpired.

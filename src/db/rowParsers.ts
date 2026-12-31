@@ -77,6 +77,8 @@ const provider = oneOf<AIProviderId>({ gemini: true, groq: true, workers_ai: tru
 const score5 = oneOfNumbers<1 | 2 | 3 | 4 | 5>({ 1: true, 2: true, 3: true, 4: true, 5: true });
 const bodyFeel = oneOf({ short: true, avg: true, long: true });
 const texts = list(text);
+const currency = oneOf({ EGP: true, USD: true });
+const discipline = oneOf<Discipline>({ powerlifting: true, bodybuilding: true, crossfit: true, hybrid: true });
 
 const goalMix = object<Record<Discipline, number>>({
   powerlifting: num, bodybuilding: num, crossfit: num, hybrid: num,
@@ -222,7 +224,7 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
     ),
     estimated1RM: record(big3, num),
     monthlySuppBudget: num,
-    currency: oneOf({ EGP: true, USD: true }),
+    currency,
     bedtimeHour: num,
     unit: oneOf({ kg: true, lb: true }),
     activeProgramId: optional(text),
@@ -313,6 +315,17 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
     isActiveInStack: bool,
     reminderTime: optional(text),
     notesAr: optional(text),
+    packPrice: optional(num),
+    packServings: optional(num),
+    weeklyServings: optional(num),
+    priceCurrency: optional(currency),
+    isPriceEstimate: optional(bool),
+    caffeineMg: optional(num),
+    goalFit: optional(record(discipline, num)),
+    isNeedBased: optional(bool),
+    foodFirstAr: optional(text),
+    cautionAr: optional(text),
+    isCustom: optional(bool),
   }),
   supplementLogs: object({
     id: key,
@@ -320,6 +333,7 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
     supplementId: text,
     taken: bool,
     takenAt: optional(timestamp),
+    caffeineMg: optional(num),
   }),
   hiddenIntakeLogs: object({
     id: key,
@@ -327,6 +341,7 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
     timestamp,
     category: oneOf({
       energy_drink: true, sauce: true, sugar_drink: true, cheese: true, coffee_addon: true, snack: true,
+      sweets: true,
     }),
     labelAr: text,
     estKcal: num,

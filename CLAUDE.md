@@ -40,7 +40,7 @@ It is **NOT** a cold static tracker ("fill form → get number"). It MUST feel l
 │   │   ├── swapEngine.ts     # Smart & supported-alternative ranking
 │   │   ├── warmupEngine.ts   # Warm-up ramp, plates, day focus & routine matching
 │   │   ├── coachRules.ts     # Offline rule-based Egyptian Arabic assistant
-│   │   ├── supplementRoi.ts  # Budget/evidence ROI scoring & hidden intake math
+│   │   ├── nutritionEngine.ts # Supplement ROI, caffeine cutoff, hidden intake & adherence math (lazy)
 │   │   └── formCheck/        # Phase 3: MediaPipe angle math & phase state machine
 │   ├── features/             # Vertical feature slices (ui + hooks per domain)
 │   │   ├── dashboard/        # Daily briefing, attendance check-in, quick nudges
