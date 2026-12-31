@@ -9,6 +9,8 @@ import {
   EDIT_PROFILE_PATH,
   EXERCISES_PATH,
   NEW_EXERCISE_PATH,
+  NEW_PROGRAM_PATH,
+  PROGRAMS_PATH,
   SETTINGS_PATH,
   STRETCHES_PATH,
   TWEAKS_PATH,
@@ -42,6 +44,12 @@ const NutritionPage = lazy(async () => ({
 const ProgramsPage = lazy(async () => ({
   default: (await import('../features/programs/ProgramsPage.tsx')).ProgramsPage,
 }));
+const ProgramGeneratorPage = lazy(async () => ({
+  default: (await import('../features/programs/ProgramGeneratorPage.tsx')).ProgramGeneratorPage,
+}));
+const ProgramEditorPage = lazy(async () => ({
+  default: (await import('../features/programs/ProgramEditorPage.tsx')).ProgramEditorPage,
+}));
 const SettingsPage = lazy(async () => ({
   default: (await import('../features/settings/SettingsPage.tsx')).SettingsPage,
 }));
@@ -63,7 +71,7 @@ export function App() {
           <Route path="/" element={<DashboardPage />} />
           <Route path="/workout" element={<WorkoutPage />} />
           <Route path={ACTIVE_WORKOUT_PATH} element={<ActiveWorkoutPage />} />
-          <Route path="/programs" element={<ProgramsPage />} />
+          <Route path={PROGRAMS_PATH} element={<ProgramsPage />} />
           <Route path="/nutrition" element={<NutritionPage />} />
           <Route path="/guides" element={<GuidesPage />} />
           <Route path={EXERCISES_PATH} element={<ExerciseLibraryPage />} />
@@ -85,6 +93,8 @@ export function App() {
         >
           <Route path={NEW_EXERCISE_PATH} element={<ExerciseFormPage />} />
           <Route path={`${EXERCISES_PATH}/:id/edit`} element={<ExerciseFormPage />} />
+          <Route path={NEW_PROGRAM_PATH} element={<ProgramGeneratorPage />} />
+          <Route path={`${PROGRAMS_PATH}/:id`} element={<ProgramEditorPage />} />
         </Route>
         <Route
           path={EDIT_PROFILE_PATH}

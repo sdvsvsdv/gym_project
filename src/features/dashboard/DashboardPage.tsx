@@ -44,9 +44,6 @@ export function DashboardPage() {
         )}
 
         <ProfileCard compact />
-        <p className="px-2 text-center text-sm leading-relaxed text-ink-muted">
-          الجاي هنا: تمارين يومك من برنامجك.
-        </p>
       </div>
       {openDay && <DaySheet key={openDay} date={openDay} onClose={() => setOpenDay(undefined)} />}
       <Toast notice={notice} onClose={closeNotice} />

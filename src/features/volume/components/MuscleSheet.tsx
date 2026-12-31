@@ -7,15 +7,23 @@ import type { MuscleVolume } from '../../../engine/volumeEngine.ts';
 import { formatDay } from '../../../utils/dates.ts';
 import { daysAgoLabel, formatSets, READINESS_LABELS, STATUS_COLORS, STATUS_LABELS } from '../labels.ts';
 
+interface MuscleSheetProps {
+  volume: MuscleVolume;
+  /** The sets are planned, so there is no last time and no recovery to show. */
+  isPlan?: boolean;
+  onClose: () => void;
+}
+
 /** Where the sets of one muscle came from, and how it is now. */
-export function MuscleSheet({ volume, onClose }: { volume: MuscleVolume; onClose: () => void }) {
+export function MuscleSheet({ volume, isPlan = false, onClose }: MuscleSheetProps) {
   const { muscle, directSets, synergistSets, stabilizerSets, target, status, contributingExercises } = volume;
   const parts = [
     directSets > 0 && `${formatSets(directSets)} مباشر`,
     synergistSets > 0 && `${formatSets(synergistSets)} مساعد`,
     stabilizerSets > 0 && `${formatSets(stabilizerSets)} مثبّت`,
   ].filter((part) => typeof part === 'string');
-  const facts = [
+  const range = { label: 'المدى الإرشادي', value: `من ${target.min} لـ ${target.max}` };
+  const facts = isPlan ? [range] : [
     {
       label: 'آخر مرة',
       value:
@@ -24,7 +32,7 @@ export function MuscleSheet({ volume, onClose }: { volume: MuscleVolume; onClose
           : 'لسه ماتلعبتش',
     },
     { label: 'حالتها دلوقتي', value: READINESS_LABELS[volume.readiness] },
-    { label: 'المدى الإرشادي', value: `من ${target.min} لـ ${target.max}` },
+    range,
     { label: 'الفترة اللي قبلها', value: `${formatSets(volume.previousEffectiveSets)} مجموعة` },
   ];
 
@@ -49,7 +57,7 @@ export function MuscleSheet({ volume, onClose }: { volume: MuscleVolume; onClose
       </dl>
       <h3 className="mt-4 font-semibold">جت منين؟</h3>
       {contributingExercises.length === 0 ? (
-        <p className="mt-1 leading-relaxed text-ink-muted">مفيش تمرينة شغّلتها في الفترة دي.</p>
+        <p className="mt-1 leading-relaxed text-ink-muted">{isPlan ? 'مفيش تمرينة في البرنامج بتشغّلها.' : 'مفيش تمرينة شغّلتها في الفترة دي.'}</p>
       ) : (
         <ul className="mt-1 divide-y divide-line">
           {contributingExercises.map(({ exerciseId, nameAr, factor, sets, effectiveSets }) => (
@@ -65,12 +73,14 @@ export function MuscleSheet({ volume, onClose }: { volume: MuscleVolume; onClose
           ))}
         </ul>
       )}
-      <Link
-        to={muscleExercisesPath(muscle)}
-        className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-accent px-4 font-bold text-on-accent active:opacity-80"
-      >
-        شوف تمارينها
-      </Link>
+      {!isPlan && (
+        <Link
+          to={muscleExercisesPath(muscle)}
+          className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-accent px-4 font-bold text-on-accent active:opacity-80"
+        >
+          شوف تمارينها
+        </Link>
+      )}
     </Sheet>
   );
 }

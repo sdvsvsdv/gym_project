@@ -8,9 +8,11 @@ import type {
   UserProfile,
   WorkoutLog,
 } from '../db/types.ts';
+import { WEEKDAYS } from '../config/profileOptions.ts';
 import { addDays, weekdayOf } from '../utils/dates.ts';
 import { fromKg, toKg, type WeightUnit } from '../utils/numbers.ts';
 import { computeAttendanceStats } from './attendance.ts';
+import type { TodaySchedule, UpcomingDay } from './programSchedule.ts';
 import type { SwapRequest } from './swapEngine.ts';
 import { cnsTier, sessionTotals, topE1RM, type CnsTier, type WeeklyCnsTier } from './workoutMath.ts';
 
@@ -34,8 +36,12 @@ export interface BriefingInput {
   attendance: readonly AttendanceEntry[];
   /** Load of the last seven days, once workouts are logged. */
   recentCnsLevel?: 'low' | 'moderate' | 'high' | undefined;
-  /** From the active program, such as "Lower A". */
+  /** Name of the active program. */
   activeProgramLabel?: string | undefined;
+  /** What the active program asks for today. */
+  schedule?: TodaySchedule | undefined;
+  /** Weekdays of the active program. The preferred days when missing. */
+  trainingDays?: readonly number[] | undefined;
 }
 
 export interface DailyBriefing {
@@ -99,7 +105,12 @@ export function streakLabel(streak: number): string {
   return `${streak} ${lastTwo >= 3 && lastTwo <= 10 ? 'تمرينات' : 'تمرينة'} ورا بعض`;
 }
 
-function missedDayLines({ missReason, rescheduleChoice }: AttendanceEntry, say: Say): string[] {
+function missedDayLines(
+  { missReason, rescheduleChoice }: AttendanceEntry,
+  /** When the active program continues. */
+  nextLine: string | undefined,
+  say: Say,
+): string[] {
   const reasonLine = {
     busy: say('الدنيا بتزحم ساعات، عادي جداً.', 'يوم زحمة، عادي.'),
     tired: say('جسمك طلب راحة وانت سمعته. نام بدري النهارده.', 'جسمك محتاج راحة. نام بدري.'),
@@ -123,7 +134,7 @@ function missedDayLines({ missReason, rescheduleChoice }: AttendanceEntry, say: 
     missReason === 'sick' && rescheduleChoice !== 'skip_day'
       ? say('التمرينة مش هتطير، نكمل لما تخف.', 'كمّل لما تخف.')
       : rescheduleChoice
-        ? planLine[rescheduleChoice]
+        ? (nextLine ?? planLine[rescheduleChoice])
         : say('قولي نعوضها إزاي، وأنا هفكرك.', 'اختار هتعوضها إزاي.'),
   ];
 }
@@ -172,6 +183,46 @@ function recoveryLine(status: RecoveryStatus, trained: boolean, say: Say): strin
   }
 }
 
+/** Keeps a Latin name from reordering the Arabic around it. Right-to-left inside, for names such as `Hybrid 5 أيام`. */
+const isolate = (text: string) => `\u2067${text}\u2069`;
+
+/** Arabic counting: تمرينة واحدة، تمرينتين، 3 تمارين، 11 تمرينة. */
+export function exercisesLabel(count: number): string {
+  if (count === 1) return 'تمرينة واحدة';
+  if (count === 2) return 'تمرينتين';
+  const lastTwo = count % 100;
+  return `${count} ${lastTwo >= 3 && lastTwo <= 10 ? 'تمارين' : 'تمرينة'}`;
+}
+
+/** `بكرة`, `يوم الخميس`, or `المرة الجاية` for a program without weekdays. */
+export function whenLabel({ date }: Pick<UpcomingDay, 'date'>, todayDate: ISODate): string {
+  if (date === undefined) return 'المرة الجاية';
+  return date === addDays(todayDate, 1) ? 'بكرة' : `يوم ${WEEKDAYS[weekdayOf(date)]}`;
+}
+
+export const nextDayLine = (next: UpcomingDay, todayDate: ISODate): string =>
+  `الجاي ${whenLabel(next, todayDate)}: ${isolate(next.day.labelAr)}${next.isCondensed ? ' (مختصرة)' : ''}.`;
+
+/** How a missed day changed the plan for today. */
+export function outcomeLine(
+  { outcome, missed, day }: Pick<TodaySchedule, 'outcome' | 'missed' | 'day'>,
+  say: Say = (buddy) => buddy,
+): string | undefined {
+  const label = missed?.day && isolate(missed.day.labelAr);
+  switch (outcome) {
+    case 'shift':
+      return label && label === (day && isolate(day.labelAr))
+        ? say('اترحّلت من اليوم اللي فات، والباقي اتزق وراها.', 'مترحّلة من يوم فات، والباقي بعدها.')
+        : say('الجدول اترحّل لقدام زي ما طلبت.', 'الجدول اترحّل لقدام.');
+    case 'condense':
+      return say('نسخة مختصرة زي ما اتفقنا: الأساسيات بس وتروّح.', 'نسخة مختصرة: الأساسيات بس.');
+    case 'skip':
+      return label && say(`عدّينا ${label}، والجدول ماشي عادي.`, `${label} اتعدّت، والجدول زي ما هو.`);
+    case undefined:
+      return undefined;
+  }
+}
+
 /** Only a hard week is worth a line, and it never asks for a rest that is already happening. */
 function weekLoadLine(status: AttendanceEntry['status'] | undefined, isTrainingDay: boolean, say: Say): string {
   if (status === 'trained') {
@@ -211,63 +262,102 @@ function warmupNote(profile: BriefingProfile | undefined, say: Say): string {
 export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
   const { todayDate, profile, recentCnsLevel, activeProgramLabel } = input;
   const say: Say = (buddy, brief) => (profile?.preferredTone === 'concise_pro' ? brief : buddy);
-  // Isolated, so a Latin nickname cannot reorder the Arabic around it.
-  const name = `\u2068${profile?.nickname ?? 'بطل'}\u2069`;
+  const name = isolate(profile?.nickname ?? 'بطل');
 
   const recent = input.attendance.filter(({ date }) => date > addDays(todayDate, -14) && date <= todayDate);
   const today = recent.find(({ date }) => date === todayDate);
   const yesterdayDate = addDays(todayDate, -1);
   const yesterday = recent.find(({ date }) => date === yesterdayDate);
-  const preferredDays = profile?.preferredDays ?? [];
-  const isTrainingDay = preferredDays.includes(weekdayOf(todayDate));
+  const trainingDays = input.trainingDays ?? profile?.preferredDays ?? [];
+  // A program without any exercises yet has nothing to say.
+  const schedule = input.schedule?.kind === 'empty' ? undefined : input.schedule;
+  const isTrainingDay = schedule ? schedule.day !== undefined : trainingDays.includes(weekdayOf(todayDate));
+  const nextLine = schedule?.next && nextDayLine(schedule.next, todayDate);
+  // A finished session counts, even when the check-in was left open.
+  const status = today?.status ?? (schedule?.completedToday ? 'trained' : undefined);
 
   const deloadSuggested = needsDeload(recent, todayDate);
   const recovery = todaysRecovery(today, recentCnsLevel);
   const recoveryStatus = deloadSuggested ? 'deload_hint' : recovery;
   const library = openScreen('مكتبة التمارين', '/exercises');
+  const planOrLibrary = schedule ? openScreen('برنامجي', '/programs') : library;
 
   let headlineAr: string;
   let bodyLinesAr: string[];
   let actions: CoachActionChip[];
 
-  switch (today?.status) {
+  switch (status) {
     case 'trained': {
-      const { streak } = computeAttendanceStats(input.attendance, preferredDays, todayDate);
+      const { streak } = computeAttendanceStats(input.attendance, trainingDays, todayDate);
       headlineAr = say('عاش! تمرينة النهارده في الجيب.', 'تمرينة النهارده اتسجلت.');
       bodyLinesAr = [
         streak >= 2
           ? say(`${streakLabel(streak)}. كمّل كده!`, `${streakLabel(streak)}.`)
           : say('أول خطوة في سلسلة جديدة.', 'بداية سلسلة جديدة.'),
         recoveryLine(recovery, true, say),
+        ...(nextLine ? [nextLine] : []),
       ];
-      actions = [library];
+      actions = [planOrLibrary];
       break;
     }
     case 'rest':
     case 'active_recovery':
       headlineAr =
-        today.status === 'rest'
+        status === 'rest'
           ? say('يوم راحة، وده جزء من التمرين.', 'يوم راحة.')
           : say('حلو، حركة خفيفة وجسمك بيتشحن.', 'استشفاء خفيف.');
       bodyLinesAr = [
-        today.status === 'rest'
+        status === 'rest'
           ? say('العضلة بتكبر وانت مرتاح. كُل كويس واشرب مية.', 'كُل بروتين كفاية واشرب مية.')
           : say('خليها سهلة: مشي أو إطالة، من غير ما تنهج.', 'مشي أو إطالة بمجهود خفيف.'),
         recoveryLine(recovery, false, say),
+        ...(nextLine ? [nextLine] : []),
       ];
-      actions = [library];
+      actions = [planOrLibrary];
       break;
     case 'missed':
       headlineAr = say('ولا يهمك، يوم وعدّى.', 'يوم فات، نكمل عادي.');
-      bodyLinesAr = missedDayLines(today, say);
-      actions = [library];
+      bodyLinesAr = today ? missedDayLines(today, nextLine, say) : [];
+      actions = [planOrLibrary];
       break;
     case undefined: {
-      const note = yesterdayLine(yesterday, preferredDays.includes(weekdayOf(yesterdayDate)), recent.length > 0, say);
+      const moved = schedule && outcomeLine(schedule, say);
+      const note =
+        // The program already moved, so a reminder of how to make up for it would say the same twice.
+        moved && yesterday?.missReason !== 'sick'
+          ? undefined
+          : yesterdayLine(yesterday, trainingDays.includes(weekdayOf(yesterdayDate)), recent.length > 0, say);
+      const wait = openScreen(schedule ? 'تمرينة اليوم' : 'افتح التمرين', '/workout');
+      if (schedule) {
+        const { day, next } = schedule;
+        const size = day && exercisesLabel(day.slots.length);
+        headlineAr = day
+          ? say(`النهارده عليك ${isolate(day.labelAr)}.`, `النهارده: ${isolate(day.labelAr)}.`)
+          : say('النهارده راحة حسب جدولك.', 'راحة حسب الجدول.');
+        bodyLinesAr = [
+          ...(note ? [note] : []),
+          ...(moved ? [moved] : []),
+          ...(day
+            ? moved
+              ? []
+              : [
+                  activeProgramLabel
+                    ? say(`${size} من ${isolate(activeProgramLabel)}، جاهزين بأهدافهم.`, `${size} من ${isolate(activeProgramLabel)}.`)
+                    : `${size}.`,
+                ]
+            : next
+              ? [nextDayLine(next, todayDate)]
+              : []),
+          recoveryLine('unknown', false, say),
+        ];
+        actions =
+          day && !deloadSuggested && yesterday?.missReason !== 'sick'
+            ? [wait, planOrLibrary]
+            : [markRest('سجّلها راحة', todayDate), openScreen('افتح التمرين', '/workout')];
+        break;
+      }
       headlineAr = isTrainingDay
-        ? activeProgramLabel
-          ? say(`النهارده عليك ${activeProgramLabel}.`, `النهارده: ${activeProgramLabel}.`)
-          : say('النهارده يوم تمرين. جاهز؟', 'النهارده يوم تمرين.')
+        ? say('النهارده يوم تمرين. جاهز؟', 'النهارده يوم تمرين.')
         : say('النهارده مش يوم تمرين في جدولك.', 'النهارده خارج أيام تمرينك.');
       bodyLinesAr = [
         ...(note ? [note] : []),
@@ -278,7 +368,7 @@ export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
       ];
       actions =
         isTrainingDay && !deloadSuggested && yesterday?.missReason !== 'sick'
-          ? [openScreen('افتح التمرين', '/workout'), library]
+          ? [wait, library]
           : [markRest('سجّلها راحة', todayDate), openScreen('افتح التمرين', '/workout')];
       break;
     }
@@ -286,10 +376,12 @@ export function buildDailyBriefing(input: BriefingInput): DailyBriefing {
 
   // With a deload hint, the load joins that note instead of nagging twice.
   if (recentCnsLevel === 'high' && !deloadSuggested) {
-    const line = weekLoadLine(today?.status, isTrainingDay, say);
+    const line = weekLoadLine(status, isTrainingDay, say);
     // On an open day it takes the place of the reminder to check in: the form right below asks the same,
     // and has to stay near the top of a small screen.
-    bodyLinesAr = today ? [line, ...bodyLinesAr] : [...bodyLinesAr.slice(0, -2), line, ...bodyLinesAr.slice(-1)];
+    bodyLinesAr = status
+      ? [line, ...bodyLinesAr]
+      : [...bodyLinesAr.slice(0, schedule ? -1 : -2), line, ...bodyLinesAr.slice(-1)];
   }
 
   return {

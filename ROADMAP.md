@@ -49,9 +49,11 @@
 ---
 
 ## Phase 2 — Smart Layers, Nutrition Sidekick & Interactive AI Coach
-- [ ] **2.1 Modular Hybrid Program Builder:**
+- [x] **2.1 Modular Hybrid Program Builder:**
   - Preset templates (Powerlifting, Bodybuilding, CrossFit, Hybrid Athlete, Mobility/Grip/Core blocks).
   - Interactive **Goal Mixer** (combine % Powerlifting + % Hypertrophy + % CrossFit + add-on modules for Grip / Mobility / Core / Minor Muscles) → generates/edits a weekly split respecting fatigue rules from `TRAINING_RULES.md`.
+  - Engine: `programEngine.ts` (generator, 5 starter templates, planned weekly audit) and `programSchedule.ts` (today's session, shift/skip/condense).
+  - Screens in `src/features/programs/`: hub, generator (`/programs/new`), editor (`/programs/:id`). The active program feeds the workout tab, the daily briefing and `بدّل واحفظ في جدولي`.
 - [ ] **2.2 Powerlifting Programming Engine:**
   - Pure engine `src/engine/powerlifting.ts`: `%1RM` table generator (100% test / 90% heavy / 80% working / 70% technique), RPE↔%1RM conversion, phase logic (Accumulation / Strength / Peaking / Deload), set-count rules (when to do 1 vs 2 vs 3+ top/back-off sets).
   - **Diverse classic systems** (`programSystem`): Linear Progression, 5/3/1, GZCL, Texas Method, DUP, Conjugate/Westside, High-Volume/Sheiko-style, RTS/RPE, Peaking. Rules in `TRAINING_RULES.md` section 4.

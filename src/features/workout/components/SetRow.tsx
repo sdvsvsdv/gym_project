@@ -24,20 +24,22 @@ export function SetRow({ set, label, unit, onOpen, onToggle, locked }: SetRowPro
     set.percent1RM === undefined ? undefined : `${set.percent1RM}%`,
   ].filter(Boolean);
 
+  // A planned set without a weight yet is not a bodyweight set.
+  const numbers = !completed && set.weight === 0 ? `×${set.reps}` : setText(set, unit);
   return (
     <div data-set-row className="flex items-center gap-2">
       <button
         type="button"
         disabled={locked}
         onClick={onOpen}
-        aria-label={`${set.isWarmup ? 'تسخين' : `مجموعة ${label}`}: ${setText(set, unit)}. عدّلها`}
+        aria-label={`${set.isWarmup ? 'تسخين' : `مجموعة ${label}`}: ${numbers}. عدّلها`}
         className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-surface-raised px-3 text-start enabled:active:bg-line"
       >
         <span aria-hidden className="w-5 shrink-0 text-center text-sm font-semibold text-ink-muted tabular-nums">
           {label}
         </span>
         <bdi dir="ltr" className={`shrink-0 text-lg font-semibold tabular-nums ${completed ? '' : 'text-ink-muted'}`}>
-          {setText(set, unit)}
+          {numbers}
         </bdi>
         <bdi dir="ltr" className="ms-auto text-end text-xs leading-tight text-ink-muted tabular-nums">
           {details.join(' · ')}

@@ -5,10 +5,12 @@ import { ConfirmSheet } from '../../components/Sheet.tsx';
 import { Toast } from '../../components/Toast.tsx';
 import { useExercises } from '../../db/exerciseStore.ts';
 import { useProfile } from '../../db/profileStore.ts';
-import type { Exercise, WorkoutLog } from '../../db/types.ts';
-import type { SwapRequest } from '../../engine/swapEngine.ts';
+import type { Exercise, LoggedExercise, WorkoutLog } from '../../db/types.ts';
+import { condensedSets, plannedSets } from '../../engine/programSchedule.ts';
+import { swapRootId, type SwapRequest } from '../../engine/swapEngine.ts';
 import { detectDayFocus, isAlreadyWarm } from '../../engine/warmupEngine.ts';
 import { isCompleted } from '../../engine/workoutMath.ts';
+import { usePrograms } from '../programs/activeProgram.ts';
 import { SessionRoutineSheet } from '../stretches/SessionRoutineSheet.tsx';
 import { WarmupStrip } from '../stretches/WarmupStrip.tsx';
 import { ExercisePicker } from './components/ExercisePicker.tsx';
@@ -105,6 +107,16 @@ function ActiveWorkout({ log, onFinishing }: ActiveWorkoutProps) {
     () => detectDayFocus(log.exercises.flatMap(({ exerciseId }) => exerciseMap.get(exerciseId) ?? [])),
     [log.exercises, exerciseMap],
   );
+  const slots = usePrograms(({ programs }) => programs.find(({ id }) => id === log.programId))?.days.find(
+    ({ dayId }) => dayId === log.programDayId,
+  )?.slots;
+  /** After a swap for today only, the slot is still about the planned exercise. */
+  const targetOf = (logged: LoggedExercise) => {
+    const slotOf = (id: string) => slots?.find(({ exerciseId }) => exerciseId === id);
+    const slot = slotOf(logged.exerciseId) ?? slotOf(swapRootId(logged));
+    if (!slot) return undefined;
+    return { slot, sets: log.isCondensed ? condensedSets(slot, exerciseMap.get(slot.exerciseId)) : plannedSets(slot) };
+  };
   const doneSets = log.exercises.flatMap(({ sets }) => sets).filter(isCompleted).length;
   const hasSets = log.exercises.some(({ sets }) => sets.some(isCompleted));
   const unfinished = log.exercises.find(({ sets }) => sets.some((set) => !isCompleted(set)));
@@ -175,6 +187,7 @@ function ActiveWorkout({ log, onFinishing }: ActiveWorkoutProps) {
             key={logged.exerciseId}
             log={log}
             logged={logged}
+            target={targetOf(logged)}
             exercise={exerciseMap.get(logged.exerciseId)}
             replaced={exerciseMap.get(logged.replacedFromExerciseId ?? '')}
             profile={profile}

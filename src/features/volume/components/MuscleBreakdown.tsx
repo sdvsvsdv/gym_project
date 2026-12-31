@@ -65,8 +65,15 @@ const GROUPS = [
   { isMajor: false, label: 'الفرعية والمساعدة' },
 ];
 
+interface MuscleBreakdownProps {
+  muscles: readonly MuscleVolume[];
+  days: number;
+  /** Planned sets instead of finished ones. */
+  isPlan?: boolean;
+}
+
 /** Effective sets of every muscle against its range. One group at a time keeps the screen short. */
-export function MuscleBreakdown({ muscles, days }: { muscles: readonly MuscleVolume[]; days: number }) {
+export function MuscleBreakdown({ muscles, days, isPlan = false }: MuscleBreakdownProps) {
   const [showMajor, setShowMajor] = useState(true);
   const [openMuscle, setOpenMuscle] = useState<MuscleVolume['muscle']>();
   const shown = muscles.filter(({ isMajor }) => isMajor === showMajor);
@@ -109,7 +116,7 @@ export function MuscleBreakdown({ muscles, days }: { muscles: readonly MuscleVol
           </li>
         ))}
       </ul>
-      {opened && <MuscleSheet volume={opened} onClose={() => setOpenMuscle(undefined)} />}
+      {opened && <MuscleSheet volume={opened} isPlan={isPlan} onClose={() => setOpenMuscle(undefined)} />}
     </section>
   );
 }

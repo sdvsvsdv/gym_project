@@ -11,6 +11,7 @@ import {
 import type { AttendanceEntry, ISODate } from '../../../db/types.ts';
 import type { AttendanceChanges, AttendanceStatus } from '../../../engine/attendance.ts';
 import type { Notice } from '../../../components/Toast.tsx';
+import { useActiveProgram } from '../../programs/activeProgram.ts';
 import { clearDay, logDay } from '../attendanceStore.ts';
 
 const NOTE_LIMIT = 200;
@@ -31,6 +32,7 @@ interface CheckInFormProps {
 export function CheckInForm({ date, entry, onNotice }: CheckInFormProps) {
   // A stored day needs a status, so scores tapped before it wait here.
   const [pendingScores, setPendingScores] = useState<Pick<AttendanceEntry, ScoreField>>({});
+  const hasProgram = useActiveProgram() !== undefined;
   const [confirmClear, setConfirmClear] = useState(false);
   const scores = entry ?? pendingScores;
   const hasPending = !entry && keysOf(SCORES).some((field) => pendingScores[field] !== undefined);
@@ -96,7 +98,9 @@ export function CheckInForm({ date, entry, onNotice }: CheckInFormProps) {
             onSelect={(rescheduleChoice) => void save({ rescheduleChoice })}
           />
           <p className="text-sm leading-relaxed text-ink-muted">
-            ده تذكير بس دلوقتي. لما يبقى عندك برنامج شغال، الجدول هيتظبط لوحده على اختيارك.
+            {hasProgram
+              ? 'جدولك بيتظبط لوحده على اختيارك، والتمرينة الجاية هتلاقيها في صفحة التمرين.'
+              : 'ده تذكير بس. فعّل برنامج من صفحة البرامج، وجدولك هيتظبط لوحده على اختيارك.'}
           </p>
         </div>
       )}

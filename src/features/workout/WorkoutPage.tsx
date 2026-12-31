@@ -1,7 +1,7 @@
 import { ChevronLeft, Play } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ACTIVE_WORKOUT_PATH } from '../../app/navigation.ts';
+import { ACTIVE_WORKOUT_PATH, PROGRAMS_PATH } from '../../app/navigation.ts';
 import { Toast } from '../../components/Toast.tsx';
 import { useExercises } from '../../db/exerciseStore.ts';
 import { useProfile } from '../../db/profileStore.ts';
@@ -10,6 +10,9 @@ import { setsLabel } from '../../engine/coachRules.ts';
 import { sessionTotals } from '../../engine/workoutMath.ts';
 import { formatDateTime, formatDay } from '../../utils/dates.ts';
 import { LibraryLinkCard } from '../exercises/components/LibraryLinkCard.tsx';
+import { useActiveProgram, usePrograms, useTodaySchedule } from '../programs/activeProgram.ts';
+import { TodayPlanCard } from '../programs/TodayPlanCard.tsx';
+import { useStartPlanned } from '../programs/useStartPlanned.ts';
 import { StretchesLinkCard } from '../stretches/StretchesLinkCard.tsx';
 import { TweaksLinkCard } from '../tweaks/components/TweaksLinkCard.tsx';
 import { WeekLoadCard } from '../volume/WeekLoadCard.tsx';
@@ -63,15 +66,20 @@ function HistoryRow({ log, onOpen }: { log: WorkoutLog; onOpen: () => void }) {
 /** Workout tab: start or resume a session, and look back at earlier ones. */
 export function WorkoutPage() {
   const navigate = useNavigate();
+  const startPlanned = useStartPlanned();
   const { status, logs, notice } = useWorkouts();
   const active = useWorkouts(selectActive);
   const unit = useProfile((state) => state.profile?.unit ?? 'kg');
-  const exercises = useExercises((state) => state.exercises);
+  const { status: libraryStatus, exercises } = useExercises();
+  const programStatus = usePrograms((state) => state.status);
+  const program = useActiveProgram();
+  const schedule = useTodaySchedule();
   const exerciseMap = useMemo(() => new Map(exercises.map((exercise) => [exercise.id, exercise])), [exercises]);
   const [openId, setOpenId] = useState<string>();
   const [shown, setShown] = useState(PAGE_SIZE);
 
-  if (status === 'loading') return null; // A few milliseconds; an empty history would flash.
+  // A few milliseconds; an empty history or a free session would flash.
+  if (status === 'loading' || programStatus === 'loading' || (program && libraryStatus === 'loading')) return null;
 
   // A restored backup may hold a second unfinished session. It is listed here, so it can be deleted.
   const history = logs.filter((log) => log !== active);
@@ -91,19 +99,42 @@ export function WorkoutPage() {
         ) : active ? (
           <ResumeCard log={active} />
         ) : (
-          <div>
-            <button
-              type="button"
-              onClick={() => void start()}
-              className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-accent px-4 text-xl font-bold text-on-accent active:opacity-80"
-            >
-              <Play aria-hidden className="size-6 -scale-x-100" />
-              ابدأ تمرينة حرة
-            </button>
-            <p className="mt-2 px-1 text-sm leading-relaxed text-ink-muted">
-              اختار تمارينك وانت بتلعب. تمارين يومك من برنامج جاهز جاية قريب.
-            </p>
-          </div>
+          <>
+            {program && schedule && (
+              <TodayPlanCard
+                program={program}
+                schedule={schedule}
+                exerciseMap={exerciseMap}
+                onStart={(day, isCondensed) => void startPlanned(program, day, isCondensed)}
+              />
+            )}
+            <div>
+              <button
+                type="button"
+                onClick={() => void start()}
+                className={`flex w-full items-center justify-center gap-3 rounded-2xl px-4 font-bold ${
+                  schedule?.day
+                    ? 'min-h-12 border border-line active:bg-surface-raised'
+                    : 'min-h-16 bg-accent text-xl text-on-accent active:opacity-80'
+                }`}
+              >
+                <Play aria-hidden className={`-scale-x-100 ${schedule?.day ? 'size-5' : 'size-6'}`} />
+                ابدأ تمرينة حرة
+              </button>
+              {!program && (
+                <p className="mt-2 px-1 text-sm leading-relaxed text-ink-muted">
+                  اختار تمارينك وانت بتلعب، أو{' '}
+                  <Link
+                    to={PROGRAMS_PATH}
+                    className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4"
+                  >
+                    فعّل برنامج
+                  </Link>{' '}
+                  وتمرينة كل يوم هتستناك هنا.
+                </p>
+              )}
+            </div>
+          </>
         )}
 
         <WeekLoadCard />

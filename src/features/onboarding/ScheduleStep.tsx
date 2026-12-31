@@ -2,7 +2,7 @@ import { ChoiceChip } from '../../components/ChoiceChip.tsx';
 import { DAYS_PER_WEEK, EQUIPMENT_LABELS, EQUIPMENT_PRESETS, WEEKDAYS } from '../../config/profileOptions.ts';
 import type { EquipmentTag } from '../../db/types.ts';
 import { Group } from '../../components/fields.tsx';
-import { changeDaysPerWeek } from './profileDraft.ts';
+import { changeDaysPerWeek, type DaysFields } from './profileDraft.ts';
 import type { StepProps } from './OnboardingWizard.tsx';
 
 const EQUIPMENT = Object.keys(EQUIPMENT_LABELS) as EquipmentTag[];
@@ -11,21 +11,20 @@ function sameTags(a: readonly EquipmentTag[], b: readonly EquipmentTag[]): boole
   return a.length === b.length && a.every((tag) => b.includes(tag));
 }
 
-export function ScheduleStep({ draft, update }: StepProps) {
-  const { daysPerWeek, preferredDays, availableEquipment } = draft;
+interface DaysPickerProps {
+  draft: DaysFields;
+  update: (changes: Partial<DaysFields>) => void;
+}
+
+/** How many days a week, and which. */
+export function DaysPicker({ draft, update }: DaysPickerProps) {
+  const { daysPerWeek, preferredDays } = draft;
 
   const toggleDay = (day: number) =>
     update({
       preferredDays: preferredDays.includes(day)
         ? preferredDays.filter((item) => item !== day)
         : [...preferredDays, day].sort((a, b) => a - b),
-    });
-
-  const toggleEquipment = (tag: EquipmentTag) =>
-    update({
-      availableEquipment: availableEquipment.includes(tag)
-        ? availableEquipment.filter((item) => item !== tag)
-        : [...availableEquipment, tag],
     });
 
   return (
@@ -63,6 +62,23 @@ export function ScheduleStep({ draft, update }: StepProps) {
             `عدد الأيام اللي مختارها ${preferredDays.length}، وانت قايل ${daysPerWeek} في الأسبوع. كمّل عادي، وظبّطها وقت ما تحب.`}
         </p>
       </Group>
+    </>
+  );
+}
+
+export function ScheduleStep({ draft, update }: StepProps) {
+  const { availableEquipment } = draft;
+
+  const toggleEquipment = (tag: EquipmentTag) =>
+    update({
+      availableEquipment: availableEquipment.includes(tag)
+        ? availableEquipment.filter((item) => item !== tag)
+        : [...availableEquipment, tag],
+    });
+
+  return (
+    <>
+      <DaysPicker draft={draft} update={update} />
 
       <Group title="إيه اللي متاح قدامك؟" note="لو جهاز مش موجود، هرشحلك بديل باللي عندك.">
         <div className="flex flex-wrap gap-2">

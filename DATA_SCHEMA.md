@@ -166,6 +166,7 @@ export interface ProgramDay {
   dayId: string;
   labelAr: string;             // e.g. "يوم رجل + سكواد ثقيل"
   splitType: 'lower' | 'upper' | 'push' | 'pull' | 'full_body' | 'conditioning' | 'mobility';
+  weekday?: number;            // 0=Sun..6=Sat. Missing: any day (see `programSchedule.ts`)
   slots: ProgramExerciseSlot[];
   preStretchRoutineId?: string;
   postStretchRoutineId?: string;
@@ -174,12 +175,14 @@ export interface ProgramDay {
 export interface TrainingProgram {
   id: string;
   name: string;
+  notesAr?: string;            // The user's own description
   goalMixSnapshot: Record<Discipline, number>;
   blockType?: 'accumulation' | 'strength' | 'peaking' | 'deload' | 'general';
   weekCount: number;
   currentWeek: number;
   days: ProgramDay[];
   isActive: boolean;
+  activatedAt?: ISOTimestamp;  // Days before it never count as missed
   createdAt: ISOTimestamp;
   updatedAt: ISOTimestamp;
 }
@@ -217,6 +220,7 @@ export interface WorkoutLog {
   date: ISODate;
   programId?: string;
   programDayId?: string;
+  isCondensed?: boolean;       // Short version of the program day, after a missed one
   titleAr: string;
   startedAt: ISOTimestamp;
   endedAt?: ISOTimestamp;
@@ -404,7 +408,7 @@ export interface WorkoutPrefs {
   sound: boolean;              // Soft beep when the rest ends
   keepAwake: boolean;          // Screen stays on during a session
   effortScale: 'rpe' | 'rir';  // Scale the logger asks for. Both are always stored
-  preferredSwaps?: Record<string, string>; // Original exercise id → favourite replacement id. Task 2.1 applies them to new programs
+  preferredSwaps?: Record<string, string>; // Original exercise id → favourite replacement id. Applied to new programs
   skippedTweakKnobs?: Record<string, string[]>; // Exercise id → knob keys the user passed over in the test queue
 }
 

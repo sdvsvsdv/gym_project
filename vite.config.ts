@@ -10,6 +10,17 @@ export default defineConfig(({ command, isPreview }) => ({
   // `vite preview` reports command `serve`, so it needs `isPreview` to match the build.
   // Override with VITE_BASE_PATH (e.g. `/` for Cloudflare Pages or Vercel).
   base: process.env.VITE_BASE_PATH ?? (command === 'build' || isPreview ? '/gym_project/' : '/'),
+  build: {
+    rollupOptions: {
+      output: {
+        // Libraries change less often than the app, so an update downloads only what is new.
+        manualChunks: (id) => {
+          if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return 'react';
+          return /[\\/]node_modules[\\/]dexie[\\/]/.test(id) ? 'dexie' : undefined;
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

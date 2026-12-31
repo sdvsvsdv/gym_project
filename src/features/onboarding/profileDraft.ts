@@ -95,11 +95,12 @@ export function changeUnit(draft: ProfileDraft, unit: WeightUnit): ProfileDraft 
   return next;
 }
 
+export type DaysFields = Pick<ProfileDraft, 'daysPerWeek' | 'preferredDays'>;
+
 /** Follows the suggested days until the user picks their own. */
-export function changeDaysPerWeek(draft: ProfileDraft, daysPerWeek: number): ProfileDraft {
+export function changeDaysPerWeek(draft: DaysFields, daysPerWeek: number): DaysFields {
   const untouched = draft.preferredDays.join() === suggestedDays(draft.daysPerWeek).join();
   return {
-    ...draft,
     daysPerWeek,
     preferredDays: untouched ? suggestedDays(daysPerWeek) : draft.preferredDays,
   };

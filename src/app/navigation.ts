@@ -7,11 +7,13 @@ export interface Tab {
   icon: LucideIcon;
 }
 
+export const PROGRAMS_PATH = '/programs';
+
 /** Bottom navigation, in reading order (first item sits on the right in RTL). */
 export const TABS: readonly Tab[] = [
   { path: '/', label: 'اليوم', icon: CalendarCheck },
   { path: '/workout', label: 'التمرين', icon: Dumbbell },
-  { path: '/programs', label: 'البرامج', icon: ClipboardList },
+  { path: PROGRAMS_PATH, label: 'البرامج', icon: ClipboardList },
   { path: '/nutrition', label: 'المكملات', icon: Pill },
   { path: '/guides', label: 'الأدلة', icon: BookOpen },
 ];
@@ -24,10 +26,12 @@ export const ACTIVE_WORKOUT_PATH = '/workout/active';
 export const TWEAKS_PATH = '/tweaks';
 export const STRETCHES_PATH = '/stretches';
 export const VOLUME_PATH = '/volume';
+export const NEW_PROGRAM_PATH = '/programs/new';
 
 export const exercisePath = (id: string) => `${EXERCISES_PATH}/${encodeURIComponent(id)}`;
 /** The library, showing only exercises for one muscle. */
 export const muscleExercisesPath = (muscle: MuscleGroup) => `${EXERCISES_PATH}?muscle=${muscle}`;
+export const programPath = (id: string) => `${PROGRAMS_PATH}/${encodeURIComponent(id)}`;
 export const editExercisePath = (id: string) => `${exercisePath(id)}/edit`;
 
 const WORKOUT_SCREENS = [ACTIVE_WORKOUT_PATH, TWEAKS_PATH, STRETCHES_PATH, VOLUME_PATH];

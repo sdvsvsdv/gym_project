@@ -19,6 +19,7 @@ import {
   isWorkingSet,
   logCnsLoad,
   rollingCns,
+  type CnsTier,
   type RollingCns,
 } from './workoutMath.ts';
 
@@ -362,20 +363,56 @@ function hardMuscles(log: WorkoutLog, exerciseMap: ExerciseMap): Set<MuscleGroup
 
 const joinAr = (parts: readonly string[]) => parts.join('، و');
 
+/** What one session asks of the parts that need time before the next one. */
+export interface SessionStrain {
+  tier: CnsTier;
+  axial: number;
+  shoulder: number;
+  hard: ReadonlySet<MuscleGroup>;
+}
+
+export const sessionStrain = (log: WorkoutLog, exerciseMap: ExerciseMap): SessionStrain => ({
+  tier: cnsTier(logCnsLoad(log, exerciseMap)),
+  axial: jointScore(log, exerciseMap, 'lower_back', 2),
+  shoulder: jointScore(log, exerciseMap, 'shoulder', 2),
+  hard: hardMuscles(log, exerciseMap),
+});
+
+export interface Overlap {
+  kinds: Set<OverlapKind>;
+  muscles: Set<MuscleGroup>;
+}
+
+/** Why `second` comes too soon after `first`. No kinds when it does not. */
+export function overlapBetween(first: SessionStrain, second: SessionStrain): Overlap {
+  const muscles = new Set([...second.hard].filter((muscle) => first.hard.has(muscle)));
+  const kinds = new Set<OverlapKind>();
+  if (first.tier !== 'light' && second.tier === 'heavy') kinds.add('cns');
+  if (first.axial >= AXIAL_LIMIT && second.axial >= AXIAL_LIMIT) kinds.add('axial');
+  if (first.shoulder >= SHOULDER_LIMIT && second.shoulder >= SHOULDER_LIMIT) kinds.add('shoulder');
+  if (muscles.size > 0) kinds.add('muscle');
+  return { kinds, muscles };
+}
+
+export function overlapReasons({ kinds, muscles }: Overlap): string {
+  const names = [...muscles].slice(0, 3).map((muscle) => MUSCLE_LABELS[muscle]);
+  const reasons = [
+    kinds.has('cns') && 'حمل عصبي تقيل ورا بعضه',
+    kinds.has('axial') && 'ضغط كبير على القطنية في المرتين',
+    kinds.has('shoulder') && 'ضغط كبير على الكتف في المرتين',
+    kinds.has('muscle') && `شغل مباشر صعب على نفس العضلات (${joinAr(names)})`,
+  ].filter((reason) => typeof reason === 'string');
+  return `${joinAr(reasons)}.`;
+}
+
 /** One warning per pair of days, however many reasons it has. Newest first. */
 function overlapWarnings({ finished, exerciseMap, range }: Context): OverlapWarning[] {
   const sessions = finished
     .filter(({ date }) => date >= addDays(range.from, -1) && date <= range.to)
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-    .map((log) => ({
-      date: log.date,
-      tier: cnsTier(logCnsLoad(log, exerciseMap)),
-      axial: jointScore(log, exerciseMap, 'lower_back', 2),
-      shoulder: jointScore(log, exerciseMap, 'shoulder', 2),
-      hard: hardMuscles(log, exerciseMap),
-    }));
+    .map((log) => ({ date: log.date, strain: sessionStrain(log, exerciseMap) }));
 
-  const pairs = new Map<string, { from: ISODate; to: ISODate; kinds: Set<OverlapKind>; muscles: Set<MuscleGroup> }>();
+  const pairs = new Map<string, { from: ISODate; to: ISODate } & Overlap>();
   sessions.forEach((second, index) => {
     if (second.date < range.from) return;
     for (const first of sessions.slice(0, index)) {
@@ -383,35 +420,24 @@ function overlapWarnings({ finished, exerciseMap, range }: Context): OverlapWarn
       const key = `${first.date} ${second.date}`;
       const pair = pairs.get(key) ?? { from: first.date, to: second.date, kinds: new Set(), muscles: new Set() };
       pairs.set(key, pair);
-      if (first.tier !== 'light' && second.tier === 'heavy') pair.kinds.add('cns');
-      if (first.axial >= AXIAL_LIMIT && second.axial >= AXIAL_LIMIT) pair.kinds.add('axial');
-      if (first.shoulder >= SHOULDER_LIMIT && second.shoulder >= SHOULDER_LIMIT) pair.kinds.add('shoulder');
-      for (const muscle of second.hard) if (first.hard.has(muscle)) pair.muscles.add(muscle);
-      if (pair.muscles.size > 0) pair.kinds.add('muscle');
+      const { kinds, muscles } = overlapBetween(first.strain, second.strain);
+      for (const kind of kinds) pair.kinds.add(kind);
+      for (const muscle of muscles) pair.muscles.add(muscle);
     }
   });
 
   return [...pairs.values()]
     .filter(({ kinds }) => kinds.size > 0)
-    .map(({ from, to, kinds, muscles }) => {
-      const names = [...muscles].slice(0, 3).map((muscle) => MUSCLE_LABELS[muscle]);
-      const reasons = [
-        kinds.has('cns') && 'حمل عصبي تقيل ورا بعضه',
-        kinds.has('axial') && 'ضغط كبير على القطنية في المرتين',
-        kinds.has('shoulder') && 'ضغط كبير على الكتف في المرتين',
-        kinds.has('muscle') && `شغل مباشر صعب على نفس العضلات (${joinAr(names)})`,
-      ].filter((reason) => typeof reason === 'string');
-      return {
-        fromDate: from,
-        toDate: to,
-        kinds: [...kinds],
-        muscles: [...muscles],
-        textAr: `${joinAr(reasons)}.`,
-        fixAr: kinds.has('axial')
-          ? 'المرة الجاية بدّل ترتيب اليومين، أو استخدم تمرينة مدعومة (ضهرك مسنود)، أو خلّي واحدة فيهم أخف.'
-          : 'المرة الجاية سيب يوم بينهم، أو بدّل ترتيب الأيام، أو خلّي واحدة فيهم أخف.',
-      };
-    })
+    .map(({ from, to, kinds, muscles }) => ({
+      fromDate: from,
+      toDate: to,
+      kinds: [...kinds],
+      muscles: [...muscles],
+      textAr: overlapReasons({ kinds, muscles }),
+      fixAr: kinds.has('axial')
+        ? 'المرة الجاية بدّل ترتيب اليومين، أو استخدم تمرينة مدعومة (ضهرك مسنود)، أو خلّي واحدة فيهم أخف.'
+        : 'المرة الجاية سيب يوم بينهم، أو بدّل ترتيب الأيام، أو خلّي واحدة فيهم أخف.',
+    }))
     .sort((a, b) => b.toDate.localeCompare(a.toDate) || b.fromDate.localeCompare(a.fromDate));
 }
 

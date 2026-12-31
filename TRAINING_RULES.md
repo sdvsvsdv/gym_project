@@ -23,6 +23,13 @@
   - If `bodybuilding >= 25%`: Append controlled hypertrophy accessories (8–15 reps, 1–3 RIR) targeting weak points & balanced volume.
   - If `crossfit >= 20%`: Add 1–2 short conditioning/WOD finishers (10–20 min) placed **after** strength work or on dedicated lower-CNS days (never max-effort Metcon immediately before heavy Deadlift day!).
   - `addons` inject short 5–10 min micro-blocks (e.g., 2×/week Tibialis/Neck/Forearms/Rotator Cuff, or 10 min Mobility warm-up).
+- **Spacing (`programEngine.ts`):** Heavy squat and deadlift days never follow each other (Saturday → Sunday included), and no conditioning finisher the day before a deadlift day. Days that still clash give up single assistance sets.
+- **Planned audit:** The plan is written as finished sessions and goes through the same fractional sets, CNS and overlap math as real ones (section 3), so both always agree.
+- **Missed days (`programSchedule.ts`):**
+  - `shift_forward`: the missed day waits (one week at most) and pushes the next ones back until a rest day absorbs it.
+  - `skip_day`: it is dropped and the week goes on as planned.
+  - `shorten`: it comes back as a condensed session: the three most important lifts, three sets for the Big 3 and their variations, two for the rest.
+  - No choice, or a day nobody logged: treated as skipped.
 
 ---
 

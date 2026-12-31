@@ -1,15 +1,14 @@
 import { Flame } from 'lucide-react';
 import { useMemo } from 'react';
 import { ATTENDANCE_STATUSES } from '../../../config/attendanceOptions.ts';
-import { useProfile } from '../../../db/profileStore.ts';
 import type { ISODate } from '../../../db/types.ts';
 import { computeAttendanceStats, type AttendanceDay } from '../../../engine/attendance.ts';
 import { streakLabel } from '../../../engine/coachRules.ts';
 import { formatDay } from '../../../utils/dates.ts';
+import { useTrainingWeekdays } from '../../programs/activeProgram.ts';
 import { useAttendance } from '../attendanceStore.ts';
 
 const OPEN_MARKS = { scheduled: 'يوم تمرين لسه ماتسجلش', unlogged: 'مش متسجل' };
-const NO_DAYS: readonly number[] = [];
 
 function DayMark({ mark }: { mark: AttendanceDay['mark'] }) {
   if (mark === 'scheduled' || mark === 'unlogged') {
@@ -38,10 +37,10 @@ function DayMark({ mark }: { mark: AttendanceDay['mark'] }) {
 /** Last seven days, the streak and a 30-day count. Tapping a day opens it for editing. */
 export function WeekCard({ today, onPick }: { today: ISODate; onPick: (date: ISODate) => void }) {
   const entries = useAttendance((state) => state.entries);
-  const preferredDays = useProfile((state) => state.profile?.preferredDays) ?? NO_DAYS;
+  const trainingDays = useTrainingWeekdays();
   const { week, streak, month } = useMemo(
-    () => computeAttendanceStats(entries, preferredDays, today),
-    [entries, preferredDays, today],
+    () => computeAttendanceStats(entries, trainingDays, today),
+    [entries, trainingDays, today],
   );
   const monthDetails = [
     `راحة ${month.rest}`,

@@ -152,6 +152,7 @@ const programDay = object<ProgramDay>({
       notesAr: optional(text),
     }),
   ),
+  weekday: optional(oneOfNumbers({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true })),
   preStretchRoutineId: optional(text),
   postStretchRoutineId: optional(text),
 });
@@ -222,6 +223,7 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
   programs: object({
     id: key,
     name: text,
+    notesAr: optional(text),
     goalMixSnapshot: goalMix,
     blockType: optional(
       oneOf({ accumulation: true, strength: true, peaking: true, deload: true, general: true }),
@@ -230,6 +232,7 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
     currentWeek: num,
     days: list(programDay),
     isActive: bool,
+    activatedAt: optional(timestamp),
     createdAt: timestamp,
     updatedAt: timestamp,
   }),
@@ -238,6 +241,7 @@ export const ROW_PARSERS: { [K in TableName]: Parse<TableRows[K]> } = {
     date: day,
     programId: optional(text),
     programDayId: optional(text),
+    isCondensed: optional(bool),
     titleAr: text,
     startedAt: timestamp,
     endedAt: optional(timestamp),

@@ -8,11 +8,15 @@ import type {
   LoggedSet,
   PainArea,
   PainReport,
+  ProgramDay,
+  ProgramExerciseSlot,
+  TrainingProgram,
   UserProfile,
   WorkoutLog,
   WorkoutPrefs,
 } from '../../db/types.ts';
 import { isPainRedFlag } from '../../engine/coachRules.ts';
+import { plannedSets, repBounds } from '../../engine/programSchedule.ts';
 import {
   applySwapToProgram,
   swapInSession,
@@ -126,18 +130,19 @@ const newSet = (from?: Pick<LoggedSet, 'weight' | 'reps'>): LoggedSet => ({
 });
 
 /** Starts a session, or returns the one already in progress. Resolves to its id. */
-export async function startWorkout(): Promise<string | undefined> {
+async function openSession(
+  fill: () => Promise<Pick<WorkoutLog, 'titleAr' | 'exercises'> & Partial<WorkoutLog>>,
+): Promise<string | undefined> {
   const log = await attempt(() =>
-    db.transaction('rw', db.workoutLogs, async () => {
+    db.transaction('rw', db.workoutLogs, db.tweakExperiments, async () => {
       const open = await db.workoutLogs.filter(isActive).first();
       if (open) return open;
       const now = new Date();
       const started: WorkoutLog = {
         id: crypto.randomUUID(),
         date: toISODate(now),
-        titleAr: 'تمرينة حرة',
         startedAt: now.toISOString(),
-        exercises: [],
+        ...(await fill()),
       };
       await db.workoutLogs.add(started);
       return started;
@@ -147,6 +152,59 @@ export async function startWorkout(): Promise<string | undefined> {
   // The live query answers a moment later, and the session screen must not open to nothing.
   useWorkouts.setState(({ logs }) => (logs.some(({ id }) => id === log.id) ? {} : { logs: [log, ...logs] }));
   return log.id;
+}
+
+export const startWorkout = () => openSession(async () => ({ titleAr: 'تمرينة حرة', exercises: [] }));
+
+/** Plates come in steps of 2.5 kg. */
+const toPlates = (kg: number) => Math.round(kg / 2.5) * 2.5;
+
+/** What a planned row starts with: last time's weight, and its reps as far as the target allows. */
+function plannedNumbers(
+  { repRange, intensityType, targetValue }: ProgramExerciseSlot,
+  last: Pick<LoggedSet, 'weight' | 'reps'> | undefined,
+  ref1RMKg: number | undefined,
+): Pick<LoggedSet, 'weight' | 'reps'> {
+  const target = repBounds(repRange);
+  const fromMax = intensityType === 'percent_1rm' && targetValue && ref1RMKg ? toPlates((ref1RMKg * targetValue) / 100) : 0;
+  return {
+    weight: fromMax || (last?.weight ?? 0),
+    reps: target ? Math.min(target.high, Math.max(target.low, last?.reps ?? 0)) : (last?.reps ?? 0),
+  };
+}
+
+/**
+ * Starts a day of the program with its exercises and an open row for every planned set. Nothing in it
+ * counts until a set is completed. `day` may be a condensed copy of the real one.
+ */
+export function startPlannedWorkout(
+  program: Pick<TrainingProgram, 'id'>,
+  day: ProgramDay,
+  isCondensed: boolean,
+  exerciseMap: ReadonlyMap<string, Exercise>,
+  estimated1RM: UserProfile['estimated1RM'] | undefined,
+): Promise<string | undefined> {
+  const { logs } = useWorkouts.getState();
+  // A card is found by its exercise, so one planned twice gets a single card. A deleted one has nothing to show.
+  const slots = day.slots.filter(
+    ({ exerciseId }, index) =>
+      exerciseMap.has(exerciseId) && day.slots.findIndex((slot) => slot.exerciseId === exerciseId) === index,
+  );
+  return openSession(async () => ({
+    titleAr: day.labelAr,
+    programId: program.id,
+    programDayId: day.dayId,
+    ...(isCondensed && { isCondensed }),
+    exercises: await Promise.all(
+      slots.map(async (slot) => {
+        const { exerciseId } = slot;
+        const ref1RMKg = reference1RM(exerciseMap.get(exerciseId), estimated1RM, logs)?.kg;
+        const numbers = plannedNumbers(slot, lastPerformance(logs, exerciseId)?.sets[0], ref1RMKg);
+        const sets = Array.from({ length: Math.max(1, plannedSets(slot)) }, () => mergeSet(newSet(numbers), {}, ref1RMKg));
+        return withTweaksSnapshot({ exerciseId, sets }, await readSweetSpots(exerciseId));
+      }),
+    ),
+  }));
 }
 
 /**
@@ -235,7 +293,7 @@ export interface SwapChoice {
 const SWAP_NOTICES = {
   session: 'اتبدّل النهارده بس.',
   program: 'اتبدّل النهارده واتحفظ في جدولك.',
-  preferred: 'اتبدّل النهارده واتحفظ كبديلك المفضّل، وهيتطبّق لما تفعّل جدولك.',
+  preferred: 'اتبدّل النهارده واتحفظ كبديلك المفضّل، وهيدخل في أي برنامج جديد تصممه.',
   original: 'رجعت لتمرينتك الأصلية، ومفيش بديل مفضّل ليها.',
 };
 
@@ -314,6 +372,23 @@ export const updateSet = (
     ...exercise,
     sets: exercise.sets.map((set) => (set.setId === setId ? mergeSet(set, change(set), ref1RMKg) : set)),
   }));
+
+/** Marks a set as done. Later rows that still have no weight take this one's. */
+export const completeSet = (logId: string, exerciseId: string, setId: string, ref1RMKg: number | undefined) =>
+  editExercise(logId, exerciseId, (exercise) => {
+    const index = exercise.sets.findIndex((set) => set.setId === setId);
+    const done = exercise.sets[index];
+    if (!done) return exercise;
+    const needsWeight = (set: LoggedSet) => !isCompleted(set) && !set.isWarmup && set.weight === 0;
+    return {
+      ...exercise,
+      sets: exercise.sets.map((set, i) => {
+        if (i === index) return mergeSet(set, { completedAt: new Date().toISOString() }, ref1RMKg);
+        const follows = i > index && !done.isWarmup && done.weight > 0 && needsWeight(set);
+        return follows ? mergeSet(set, { weight: done.weight }, ref1RMKg) : set;
+      }),
+    };
+  });
 
 export const removeSet = (logId: string, exerciseId: string, setId: string) =>
   editExercise(logId, exerciseId, (exercise) => ({

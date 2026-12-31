@@ -6,7 +6,7 @@ import { useBriefing } from './useBriefing.ts';
 
 const PREVIEW_CHIPS = ['الجهاز زحمة، أبدّل بإيه؟', 'الوزن تقيل أوي', 'سخّنّي للتمرينة', 'المكمل ده مفيد؟'];
 
-/** Today's briefing from any screen. Free chat joins it in task 2.6. */
+/** Today's briefing from any screen. Free chat joins it later. */
 export function CoachDrawer({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
   const briefing = useBriefing();
 
@@ -49,7 +49,7 @@ export function CoachDrawer({ ref }: { ref: RefObject<HTMLDialogElement | null> 
           <CoachActions actions={briefing.actions} onNavigate={() => ref.current?.close()} />
         </div>
         <p className="mt-5 mb-2 text-sm leading-relaxed text-ink-muted">
-          الكلام ده شغال من غير نت. الشات بالـ&nbsp;AI هيشتغل في المرحلة 2.6، وساعتها اسألني زي كده:
+          الكلام ده شغال من غير نت. الشات بالـ&nbsp;AI جاي قريب، وساعتها اسألني زي كده:
         </p>
         <div className="flex flex-wrap gap-2">
           {PREVIEW_CHIPS.map((label) => (

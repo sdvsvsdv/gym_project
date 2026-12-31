@@ -3,7 +3,16 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { exercisePath } from '../../../app/navigation.ts';
 import { ConfirmSheet } from '../../../components/Sheet.tsx';
-import type { Exercise, LoggedExercise, LoggedSet, PainReport, UserProfile, WorkoutLog } from '../../../db/types.ts';
+import type {
+  Exercise,
+  LoggedExercise,
+  LoggedSet,
+  PainReport,
+  ProgramExerciseSlot,
+  UserProfile,
+  WorkoutLog,
+} from '../../../db/types.ts';
+import { SlotTarget } from '../../programs/SlotTarget.tsx';
 import { TweakStrip } from '../../tweaks/components/TweakStrip.tsx';
 import { getMidSetCoachReply, setsLabel } from '../../../engine/coachRules.ts';
 import type { SwapRequest } from '../../../engine/swapEngine.ts';
@@ -13,6 +22,7 @@ import { setLabels, setText, workingSetsOf } from '../format.ts';
 import { startRest, stopRest } from '../restTimer.ts';
 import {
   addSet,
+  completeSet,
   removeExercise,
   removeSet,
   savePrefs,
@@ -35,6 +45,8 @@ export const sessionExerciseId = (exerciseId: string) => `session-${exerciseId}`
 interface SessionExerciseProps {
   log: WorkoutLog;
   logged: LoggedExercise;
+  /** What the program asks for, in a planned session. */
+  target?: { slot: ProgramExerciseSlot; sets: number } | undefined;
   /** Missing when a custom exercise was deleted. */
   exercise: Exercise | undefined;
   /** Planned exercise this one stands in for, if it is still in the library. */
@@ -50,7 +62,7 @@ interface SessionExerciseProps {
 
 /** One exercise of the session in progress: its sets, last time's numbers and how it feels. */
 export function SessionExercise(props: SessionExerciseProps) {
-  const { log, logged, exercise, replaced, profile, redFlags, alreadyWarm, expanded, onToggle, onSwap } = props;
+  const { log, logged, target, exercise, replaced, profile, redFlags, alreadyWarm, expanded, onToggle, onSwap } = props;
   const { logs, prefs } = useWorkouts();
   const [picked, setPicked] = useState<string>();
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -73,11 +85,12 @@ export function SessionExercise(props: SessionExerciseProps) {
   const complete = (set: LoggedSet) => {
     if (set.reps < 1) return setPicked(set.setId);
     setPicked(undefined);
-    change(set.setId, () => ({ completedAt: new Date().toISOString() }));
+    void completeSet(log.id, exerciseId, set.setId, reference?.kg);
     setRound((current) => current + 1);
     // Straight from the tap, which is what allows the beep later.
+    const restSec = target?.slot.restSec ?? prefs.restSec;
     if (set.isWarmup) stopRest();
-    else if (prefs.autoRest) startRest(prefs.restSec, prefs.sound);
+    else if (prefs.autoRest && restSec > 0) startRest(restSec, prefs.sound);
   };
 
   return (
@@ -102,7 +115,9 @@ export function SessionExercise(props: SessionExerciseProps) {
               </bdi>
             )}
           </span>
-          <span className="shrink-0 text-sm text-ink-muted">{setsLabel(workingSetsOf(sets).length)}</span>
+          <span className="shrink-0 text-sm text-ink-muted tabular-nums">
+            {target ? `${workingSetsOf(sets).length} من ${target.sets}` : setsLabel(workingSetsOf(sets).length)}
+          </span>
           <ChevronDown aria-hidden className={`size-5 shrink-0 text-ink-muted ${expanded ? 'rotate-180' : ''}`} />
         </button>
       </h3>
@@ -111,6 +126,17 @@ export function SessionExercise(props: SessionExerciseProps) {
 
       {expanded && (
         <div className="mt-2 space-y-3">
+          {target && (
+            <div data-target className="rounded-xl bg-surface-raised px-3 py-2 text-sm leading-relaxed">
+              <p>
+                <span className="text-ink-muted">الهدف:</span>{' '}
+                <span className="font-semibold">
+                  <SlotTarget slot={target.slot} sets={target.sets} />
+                </span>
+              </p>
+              {target.slot.notesAr && <p className="wrap-anywhere">{target.slot.notesAr}</p>}
+            </div>
+          )}
           <p className="text-sm leading-relaxed text-ink-muted">
             {last ? (
               <>

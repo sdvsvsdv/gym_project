@@ -4,7 +4,7 @@ import { ADDON_LABELS, DISCIPLINE_LABELS, MIX_PRESETS } from '../../config/profi
 import type { AddonFocus, Discipline } from '../../db/types.ts';
 import { DISCIPLINES, MIX_STEP, setShare, type GoalMix } from '../../engine/goalMix.ts';
 import { Group } from '../../components/fields.tsx';
-import type { StepProps } from './OnboardingWizard.tsx';
+import type { ProfileDraft } from './profileDraft.ts';
 
 const ADDONS = Object.keys(ADDON_LABELS) as AddonFocus[];
 
@@ -12,7 +12,14 @@ function sameMix(a: GoalMix, b: GoalMix): boolean {
   return DISCIPLINES.every((key) => a[key] === b[key]);
 }
 
-export function GoalStep({ draft, update }: StepProps) {
+type GoalFields = Pick<ProfileDraft, 'goalMix' | 'addons'>;
+
+interface GoalStepProps {
+  draft: GoalFields;
+  update: (changes: Partial<GoalFields>) => void;
+}
+
+export function GoalStep({ draft, update }: GoalStepProps) {
   const id = useId();
   // Mix from before the current slider started moving. Balancing against it, rather than the
   // last frame, means dragging to 100 and back restores the other sliders exactly.
